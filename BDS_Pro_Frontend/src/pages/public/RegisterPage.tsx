@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  Building2,
   Mail,
   Phone,
   Lock,
@@ -15,6 +14,7 @@ import {
 } from 'lucide-react'
 import { authService } from '@/services/auth.service'
 import { useAuth } from '@/context/AuthContext'
+import { CLIENT_ROUTES } from '@/config/routes'
 
 export function RegisterPage() {
   const navigate = useNavigate()
@@ -220,7 +220,18 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 sm:p-8">
+    <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-slate-50 via-emerald-50/20 to-slate-100 p-4 sm:p-8">
+      {/* Nút quay lại trang chủ */}
+      <div className="absolute left-6 top-6">
+        <Link
+          to={CLIENT_ROUTES.home}
+          className="inline-flex items-center gap-2 rounded-xl bg-white/80 px-4 py-2 text-sm font-medium text-slate-600 shadow-sm backdrop-blur transition hover:bg-white hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Về trang chủ</span>
+        </Link>
+      </div>
+
       <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xl">
         {/* Header */}
         <div className="text-center">
@@ -352,27 +363,12 @@ export function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition shadow-sm flex items-center justify-center gap-2"
+                className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
                 Gửi mã xác thực OTP qua Email
               </button>
             </form>
-
-            <div className="mt-5 flex gap-3">
-              <button
-                type="button"
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 transition"
-              >
-                <Building2 className="h-4 w-4" /> Google
-              </button>
-              <button
-                type="button"
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 transition"
-              >
-                Facebook
-              </button>
-            </div>
           </div>
         )}
 

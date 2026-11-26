@@ -1,3 +1,5 @@
+import { authStorage } from '@/services/auth.service';
+
 type Listener = () => void;
 
 export type FloatingChatTab = 'broker' | 'ai';
@@ -11,7 +13,7 @@ interface FloatingChatState {
 class FloatingChatManager {
   private state: FloatingChatState = {
     isOpen: false,
-    activeTab: 'broker',
+    activeTab: 'ai',
     conversationId: null,
   };
 
@@ -31,9 +33,16 @@ class FloatingChatManager {
   }
 
   open(conversationId?: string) {
+    const isLoggedIn = !!authStorage.getUser();
+    if (!isLoggedIn) {
+      // Khi chưa đăng nhập: Luôn chỉ mở tab trợ lý AI
+      this.openAi();
+      return;
+    }
+
     this.state = {
       isOpen: true,
-      activeTab: 'broker',
+      activeTab: conversationId ? 'broker' : this.state.activeTab,
       conversationId: conversationId !== undefined ? conversationId : this.state.conversationId,
     };
     this.notify();
@@ -49,6 +58,17 @@ class FloatingChatManager {
   }
 
   setTab(tab: FloatingChatTab) {
+    const isLoggedIn = !!authStorage.getUser();
+    if (!isLoggedIn && tab === 'broker') {
+      // Khi chưa đăng nhập: Không cho phép chuyển sang tin nhắn môi giới
+      this.state = {
+        ...this.state,
+        activeTab: 'ai',
+      };
+      this.notify();
+      return;
+    }
+
     this.state = {
       ...this.state,
       activeTab: tab,
@@ -74,3 +94,4 @@ class FloatingChatManager {
 }
 
 export const floatingChat = new FloatingChatManager();
+
