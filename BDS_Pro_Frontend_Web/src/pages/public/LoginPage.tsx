@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Lock, Mail, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { ADMIN_ROUTES, BROKER_ROUTES, CLIENT_ROUTES } from '@/config/routes';
+import { BrandMark } from '@/components/common/BrandMark';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -23,6 +24,43 @@ export function LoginPage() {
       await login({ email, password });
       const userStr = localStorage.getItem('user');
       const user = userStr ? JSON.parse(userStr) : null;
+
+      // Kích hoạt hỏi quyền vị trí native của trình duyệt (browser prompt)
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            const lat = Number(pos.coords.latitude.toFixed(6));
+            const lng = Number(pos.coords.longitude.toFixed(6));
+            try {
+              const res = await fetch(
+                `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`
+              );
+              const data = await res.json();
+              const addr = data.address || {};
+              localStorage.setItem(
+                'bdspro_broker_location',
+                JSON.stringify({
+                  lat,
+                  lng,
+                  fullAddress: data.display_name || '',
+                  road: addr.road || addr.street || '',
+                  suburb: addr.suburb || addr.quarter || '',
+                  district: addr.city_district || addr.district || '',
+                  city: addr.city || addr.state || '',
+                  timestamp: Date.now(),
+                })
+              );
+            } catch {
+              localStorage.setItem(
+                'bdspro_broker_location',
+                JSON.stringify({ lat, lng, timestamp: Date.now() })
+              );
+            }
+          },
+          () => {},
+          { enableHighAccuracy: true, timeout: 6000 }
+        );
+      }
 
       const from = (location.state as any)?.from;
 
@@ -60,11 +98,11 @@ export function LoginPage() {
         <div className="rounded-3xl border border-slate-200/80 bg-white p-8 shadow-xl shadow-slate-200/50 sm:p-10">
           {/* Logo & Tiêu đề */}
           <div className="text-center">
-            <Link to={CLIENT_ROUTES.home} className="inline-flex items-center gap-2">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-md shadow-brand-500/20">
-                BP
-              </div>
-              <span className="text-2xl font-bold tracking-tight text-slate-900">BDS Pro</span>
+            <Link to={CLIENT_ROUTES.home} className="group inline-flex items-center gap-2.5">
+              <BrandMark size="lg" className="transition-transform duration-200 group-hover:scale-105" />
+              <span className="text-2xl font-extrabold tracking-tight text-slate-900">
+                BDS <span className="text-brand-600">Pro</span>
+              </span>
             </Link>
             <h1 className="mt-5 text-2xl font-bold text-slate-900">Chào mừng trở lại!</h1>
             <p className="mt-1.5 text-sm text-slate-500">

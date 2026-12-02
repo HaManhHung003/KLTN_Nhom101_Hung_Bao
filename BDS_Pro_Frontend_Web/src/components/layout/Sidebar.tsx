@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
+import { BrandMark } from '@/components/common/BrandMark'
 
 export interface NavItem {
   label: string
@@ -27,11 +28,11 @@ export function Sidebar({ items, subtitle }: SidebarProps) {
     <aside className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
       <div className="border-b border-slate-100 px-5 py-5">
         <Link to="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-teal-600 text-sm font-bold text-white shadow-sm">
-            BP
-          </div>
+          <BrandMark size="md" />
           <div>
-            <p className="font-bold text-slate-900">BDS Pro</p>
+            <p className="font-extrabold tracking-tight text-slate-900">
+              BDS <span className="text-brand-600">Pro</span>
+            </p>
             <p className="text-xs text-slate-500">{subtitle}</p>
           </div>
         </Link>

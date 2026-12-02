@@ -11,6 +11,7 @@ import {
   SafeAreaView,
   StatusBar as RNStatusBar,
   Platform,
+  Image,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,10 +25,10 @@ export function LoginScreen({ onContinueAsGuest }: LoginScreenProps) {
   const { login, register, quickLogin } = useAuth();
   const [isRegisterMode, setIsRegisterMode] = useState(false);
 
-  const [email, setEmail] = useState('baocao@gmail.com');
-  const [password, setPassword] = useState('123456');
-  const [name, setName] = useState('Cao Văn Bảo');
-  const [phone, setPhone] = useState('0332536815');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [role, setRole] = useState<'buyer' | 'agent'>('buyer');
   const [loading, setLoading] = useState(false);
 
@@ -55,7 +56,7 @@ export function LoginScreen({ onContinueAsGuest }: LoginScreenProps) {
     }
   };
 
-  const handleQuickLogin = async (targetRole: 'buyer' | 'agent' | 'admin') => {
+  const handleQuickLogin = async (targetRole: 'buyer' | 'agent') => {
     setLoading(true);
     await quickLogin(targetRole);
     setLoading(false);
@@ -71,12 +72,14 @@ export function LoginScreen({ onContinueAsGuest }: LoginScreenProps) {
       >
         {/* App Logo & Branding */}
         <View style={styles.brandSection}>
-          <View style={styles.logoBadge}>
-            <Ionicons name="home" size={32} color="#ffffff" />
-          </View>
-          <Text style={styles.brandTitle}>BDS PRO MOBILE</Text>
+          <Image
+            source={require('../../assets/splash-icon.png')}
+            style={{ width: 68, height: 68, borderRadius: 18, marginBottom: 12 }}
+            resizeMode="contain"
+          />
+          <Text style={styles.brandTitle}>BDS PRO</Text>
           <Text style={styles.brandSub}>
-            Nền tảng Mua bán & Cho thuê Bất động sản Ký quỹ An toàn
+            Nền tảng Mua bán & Cho thuê Bất động sản thông minh
           </Text>
         </View>
 
@@ -109,15 +112,6 @@ export function LoginScreen({ onContinueAsGuest }: LoginScreenProps) {
               >
                 <Ionicons name="briefcase" size={15} color="#0284c7" />
                 <Text style={styles.demoBtnText}>Môi giới</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.demoBtn}
-                onPress={() => handleQuickLogin('admin')}
-                disabled={loading}
-              >
-                <Ionicons name="shield-checkmark" size={15} color="#7c3aed" />
-                <Text style={styles.demoBtnText}>Admin</Text>
               </TouchableOpacity>
             </View>
           </View>

@@ -11,7 +11,7 @@ export function BuyerChat({ embedded = false, selectedId }: BuyerChatProps) {
   const convParam = searchParams.get('conv') || undefined;
 
   return (
-    <div className="w-full">
+    <div className="w-full h-full flex-1 flex flex-col min-h-0">
       <RealtimeChatBox
         initialConversationId={selectedId || convParam}
         embedded={embedded}

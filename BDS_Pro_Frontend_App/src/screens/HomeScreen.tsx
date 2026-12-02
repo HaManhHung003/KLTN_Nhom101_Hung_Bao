@@ -7,12 +7,14 @@ import {
   StyleSheet,
   FlatList,
   RefreshControl,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Property } from '../types';
 import { PropertyCard } from '../components/PropertyCard';
 import { AiChatbotModal } from '../components/AiChatbotModal';
 import { PostPropertyModal } from '../components/PostPropertyModal';
+import { useAuth } from '../context/AuthContext';
 
 interface HomeScreenProps {
   properties: Property[];
@@ -35,9 +37,18 @@ export function HomeScreen({
   onOpenProfile,
   onPropertyCreated,
 }: HomeScreenProps) {
+  const { user } = useAuth();
+  const isAgent = user?.role === 'agent' || user?.role === 'admin';
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedType, setSelectedType] = useState<'all' | 'sale' | 'rent'>('all');
   const [showAiModal, setShowAiModal] = useState(false);
+
+  const initials = (user?.name || 'KH')
+    .split(' ')
+    .filter(Boolean)
+    .slice(-2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('') || 'KH';
   const [showPostModal, setShowPostModal] = useState(false);
 
   const filteredProperties = properties.filter((p) => {
@@ -54,27 +65,42 @@ export function HomeScreen({
     <View style={styles.container}>
       {/* Top Header GPS */}
       <View style={styles.header}>
-        <View>
-          <View style={styles.gpsRow}>
-            <Ionicons name="location" size={16} color="#059669" />
-            <Text style={styles.gpsCity}>TP. Thủ Đức, TP. Hồ Chí Minh</Text>
-            <Ionicons name="chevron-down" size={14} color="#64748b" />
+        <View style={styles.brandHeaderLeft}>
+          <Image
+            source={require('../../assets/splash-icon.png')}
+            style={styles.brandLogoImg}
+            resizeMode="contain"
+          />
+          <View>
+            <View style={styles.gpsRow}>
+              <Ionicons name="location" size={14} color="#059669" />
+              <Text style={styles.gpsCity}>TP. Thủ Đức, TP. Hồ Chí Minh</Text>
+              <Ionicons name="chevron-down" size={13} color="#64748b" />
+            </View>
+            <Text style={styles.appTitle}>
+              BDS <Text style={styles.appTitleAccent}>Pro</Text>
+            </Text>
           </View>
-          <Text style={styles.appTitle}>BDS Pro Mobile</Text>
         </View>
 
         <View style={styles.headerRight}>
-          <TouchableOpacity
-            style={styles.postBtnHeader}
-            activeOpacity={0.8}
-            onPress={() => setShowPostModal(true)}
-          >
-            <Ionicons name="add-circle" size={18} color="#059669" />
-            <Text style={styles.postBtnText}>Đăng tin</Text>
-          </TouchableOpacity>
+          {isAgent && (
+            <TouchableOpacity
+              style={styles.postBtnHeader}
+              activeOpacity={0.8}
+              onPress={() => setShowPostModal(true)}
+            >
+              <Ionicons name="add-circle" size={18} color="#059669" />
+              <Text style={styles.postBtnText}>Đăng tin</Text>
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity style={styles.avatarWrap} onPress={onOpenProfile}>
-            <Text style={styles.avatarText}>VB</Text>
+            {user?.avatar ? (
+              <Image source={{ uri: user.avatar }} style={styles.avatarImg} />
+            ) : (
+              <Text style={styles.avatarText}>{initials}</Text>
+            )}
           </TouchableOpacity>
         </View>
       </View>
@@ -187,6 +213,16 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 8,
   },
+  brandHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  brandLogoImg: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+  },
   gpsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -198,11 +234,14 @@ const styles = StyleSheet.create({
     color: '#059669',
   },
   appTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '900',
     color: '#0f172a',
-    marginTop: 2,
+    marginTop: 1,
     letterSpacing: -0.5,
+  },
+  appTitleAccent: {
+    color: '#059669',
   },
   headerRight: {
     flexDirection: 'row',
@@ -232,6 +271,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#059669',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImg: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
   },
   avatarText: {
     color: '#ffffff',

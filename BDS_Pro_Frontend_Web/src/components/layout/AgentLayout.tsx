@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { BarChart3, Bell, Calendar, FileText, Home, LogOut, Plus, Users } from 'lucide-react'
+import { BrandMark } from '@/components/common/BrandMark'
 import type { User } from '@/types'
 
 const navItems = [
@@ -23,11 +24,11 @@ export function AgentLayout({ user, notificationCount }: AgentLayoutProps) {
       <aside className="flex w-60 shrink-0 flex-col bg-white border-r border-slate-200">
         <div className="border-b border-slate-100 px-5 py-5">
           <Link to="/agent" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white">
-              BP
-            </div>
+            <BrandMark size="md" />
             <div>
-              <p className="font-bold text-slate-900">BDS Pro</p>
+              <p className="font-extrabold text-slate-900 tracking-tight">
+                BDS <span className="text-brand-600">Pro</span>
+              </p>
               <p className="text-xs text-brand-600 font-medium">Kênh Môi giới</p>
             </div>
           </Link>
@@ -67,11 +68,21 @@ export function AgentLayout({ user, notificationCount }: AgentLayoutProps) {
 
         <div className="border-t border-slate-100 p-4">
           <div className="flex items-center gap-3">
-            <img src={user.avatar} alt="" className="h-9 w-9 rounded-full ring-2 ring-brand-100" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-900">{user.name}</p>
-              <p className="truncate text-xs text-slate-500">{user.email}</p>
-            </div>
+            <Link
+              to="/broker/profile"
+              className="flex items-center gap-3 min-w-0 flex-1 group hover:opacity-90 transition"
+              title="Chỉnh sửa thông tin cá nhân"
+            >
+              <img
+                src={user.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(user.name)}`}
+                alt=""
+                className="h-9 w-9 rounded-full ring-2 ring-brand-100 group-hover:ring-brand-400 transition object-cover shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-slate-900 group-hover:text-brand-600 transition">{user.name}</p>
+                <p className="truncate text-xs text-slate-500">{user.email}</p>
+              </div>
+            </Link>
             <Link to="/agent/notifications" className="relative rounded-lg p-1.5 hover:bg-slate-100">
               <Bell className="h-4 w-4 text-slate-500" />
               {notificationCount > 0 && (

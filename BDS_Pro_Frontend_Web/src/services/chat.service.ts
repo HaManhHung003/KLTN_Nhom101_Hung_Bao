@@ -106,3 +106,54 @@ export const chatService = {
     return conv.userA || { id: conv.userAId, name: 'Người dùng', email: '', role: 'buyer' };
   },
 };
+
+/** Quản lý trạng thái đã đọc của hội thoại */
+export const chatReadService = {
+  getReadMap(userId?: string): Record<string, string> {
+    if (typeof window === 'undefined') return {};
+    const uid = userId || 'default';
+    try {
+      const raw = localStorage.getItem(`bdspro_read_convs_${uid}`);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  },
+
+  markAsRead(convId: string, userId?: string, lastMessageAt?: string | null) {
+    if (typeof window === 'undefined' || !convId) return;
+    const uid = userId || 'default';
+    try {
+      const map = this.getReadMap(uid);
+      map[convId] = lastMessageAt || new Date().toISOString();
+      localStorage.setItem(`bdspro_read_convs_${uid}`, JSON.stringify(map));
+      window.dispatchEvent(new Event('bdspro_chat_updated'));
+    } catch {}
+  },
+
+  markAllAsRead(conversations: ConversationItem[], userId?: string) {
+    if (typeof window === 'undefined' || !conversations) return;
+    const uid = userId || 'default';
+    try {
+      const map = this.getReadMap(uid);
+      conversations.forEach((c) => {
+        map[c.id] = c.lastMessageAt || new Date().toISOString();
+      });
+      localStorage.setItem(`bdspro_read_convs_${uid}`, JSON.stringify(map));
+      window.dispatchEvent(new Event('bdspro_chat_updated'));
+    } catch {}
+  },
+
+  isUnread(conv: ConversationItem, userId?: string): boolean {
+    if (!conv || !conv.lastMessageAt) return false;
+    const uid = userId || 'default';
+    const map = this.getReadMap(uid);
+    const readTimestamp = map[conv.id];
+    if (!readTimestamp) return true; // Chưa từng mở xem -> Mới
+    return new Date(conv.lastMessageAt).getTime() > new Date(readTimestamp).getTime();
+  },
+
+  getUnreadCount(conversations: ConversationItem[], userId?: string): number {
+    return conversations.filter((c) => this.isUnread(c, userId)).length;
+  },
+};

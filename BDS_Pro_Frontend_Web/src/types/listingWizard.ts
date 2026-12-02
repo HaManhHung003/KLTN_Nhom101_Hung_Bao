@@ -31,11 +31,11 @@ export interface ListingWizardForm {
 }
 
 export const WIZARD_STEPS = [
-  { id: 1, label: 'General Info' },
-  { id: 2, label: 'Location' },
-  { id: 3, label: 'Media' },
-  { id: 4, label: 'Legal & Details' },
-  { id: 5, label: 'Review' },
+  { id: 1, label: 'Thông tin chung' },
+  { id: 2, label: 'Vị trí BĐS' },
+  { id: 3, label: 'Hình ảnh & Video' },
+  { id: 4, label: 'Pháp lý & Chi tiết' },
+  { id: 5, label: 'Kiểm tra & Hoàn tất' },
 ] as const
 
 export const INITIAL_WIZARD_FORM: ListingWizardForm = {
@@ -286,25 +286,25 @@ export const WARDS: Record<string, Record<string, string[]>> = {
 }
 
 export const DIRECTIONS = [
-  { value: 'east', label: 'East' },
-  { value: 'west', label: 'West' },
-  { value: 'south', label: 'South' },
-  { value: 'north', label: 'North' },
-  { value: 'northeast', label: 'Northeast' },
-  { value: 'northwest', label: 'Northwest' },
-  { value: 'southeast', label: 'Southeast' },
-  { value: 'southwest', label: 'Southwest' },
+  { value: 'east', label: 'Đông' },
+  { value: 'west', label: 'Tây' },
+  { value: 'south', label: 'Nam' },
+  { value: 'north', label: 'Bắc' },
+  { value: 'northeast', label: 'Đông Bắc' },
+  { value: 'northwest', label: 'Tây Bắc' },
+  { value: 'southeast', label: 'Đông Nam' },
+  { value: 'southwest', label: 'Tây Nam' },
 ]
 
 export const FURNITURE_OPTIONS = [
-  { value: 'full', label: 'Fully furnished' },
-  { value: 'partial', label: 'Partially furnished' },
-  { value: 'empty', label: 'Unfurnished' },
+  { value: 'full', label: 'Đầy đủ nội thất cao cấp' },
+  { value: 'partial', label: 'Nội thất cơ bản' },
+  { value: 'empty', label: 'Nhà trống / Không nội thất' },
 ]
 
 export const LEGAL_OPTIONS: { value: LegalStatus; label: string }[] = [
-  { value: 'so_hong', label: 'Pink Book (Sổ hồng)' },
-  { value: 'so_do', label: 'Red Book (Sổ đỏ)' },
-  { value: 'hop_dong', label: 'Sales Contract' },
-  { value: 'cho_so', label: 'Pending certificate' },
+  { value: 'so_hong', label: 'Sổ hồng riêng (Đã có sổ)' },
+  { value: 'so_do', label: 'Sổ đỏ chính chủ' },
+  { value: 'hop_dong', label: 'Hợp đồng mua bán (HĐMB)' },
+  { value: 'cho_so', label: 'Đang chờ cấp sổ' },
 ]

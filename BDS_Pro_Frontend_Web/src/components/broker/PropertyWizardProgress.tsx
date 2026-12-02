@@ -46,7 +46,7 @@ export function PropertyWizardProgress({ currentStep }: PropertyWizardProgressPr
         ))}
       </div>
       <p className="text-sm text-slate-500 sm:hidden">
-        Step {currentStep} of {WIZARD_STEPS.length}: {WIZARD_STEPS[currentStep - 1].label}
+        Bước {currentStep} trên {WIZARD_STEPS.length}: {WIZARD_STEPS[currentStep - 1].label}
       </p>
     </div>
   )

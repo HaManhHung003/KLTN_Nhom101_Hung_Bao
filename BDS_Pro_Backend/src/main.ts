@@ -25,9 +25,16 @@ async function bootstrap() {
     }),
   );
 
-  // CORS cho web dev + mobile
+  // CORS: cho phép theo danh sách CORS_ORIGINS trên production, linh hoạt ở dev & mobile app (không có origin header)
+  const isProd = config.get<string>('env') === 'production';
+  const corsOrigins = config.get<string[]>('corsOrigins') ?? [];
   app.enableCors({
-    origin: true,
+    origin: (origin, callback) => {
+      if (!origin || !isProd || corsOrigins.includes('*') || corsOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin không được phép bởi CORS: ${origin}`), false);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
   });
@@ -61,9 +68,10 @@ async function bootstrap() {
   SwaggerModule.setup(`${apiPrefix}/docs`, app, document);
 
   const port = config.get<number>('port') ?? 4000;
-  await app.listen(port);
-  logger.log(`Server chạy tại http://localhost:${port}/${apiPrefix}`);
-  logger.log(`Swagger docs: http://localhost:${port}/${apiPrefix}/docs`);
+  await app.listen(port, '0.0.0.0');
+  logger.log(`Server chạy tại http://0.0.0.0:${port}/${apiPrefix}`);
+  logger.log(`Health check: http://0.0.0.0:${port}/${apiPrefix}/health`);
+  logger.log(`Swagger docs: http://0.0.0.0:${port}/${apiPrefix}/docs`);
 }
 
 bootstrap();

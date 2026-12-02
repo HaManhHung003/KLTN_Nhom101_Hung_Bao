@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { BrandLogo } from '@/components/layout/shared/BrandLogo'
+import { BrandMark } from '@/components/common/BrandMark'
 import { PortalHeaderActions } from '@/components/layout/shared/PortalHeaderActions'
 import { ADMIN_ROUTES, BROKER_ROUTES, CLIENT_ROUTES } from '@/config/routes'
 import { useAuth } from '@/context/AuthContext'
@@ -104,11 +105,11 @@ export function ClientFooter() {
     <footer className="mt-auto hidden border-t border-slate-200 bg-slate-900 text-slate-300 md:block">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 sm:py-12 md:grid-cols-2 lg:grid-cols-4">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-xs font-bold text-white shadow-md">
-              BĐS
-            </div>
-            <span className="font-bold text-white text-lg tracking-tight">BDS Pro</span>
+          <div className="flex items-center gap-2.5">
+            <BrandMark size="sm" />
+            <span className="font-extrabold text-white text-lg tracking-tight">
+              BDS <span className="text-emerald-400">Pro</span>
+            </span>
           </div>
           <p className="mt-3 text-sm text-slate-400 leading-relaxed">
             Nền tảng công nghệ số hóa quy trình tìm kiếm, giao dịch và quản lý bất động sản thông minh với bản đồ số, trợ lý AI và đặt cọc an toàn.

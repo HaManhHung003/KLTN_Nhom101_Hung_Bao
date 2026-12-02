@@ -17,6 +17,7 @@ export default () => ({
     username: process.env.DB_USERNAME ?? 'root',
     password: process.env.DB_PASSWORD ?? '',
     database: process.env.DB_DATABASE ?? 'bds_pro_db',
+    ssl: (process.env.DB_SSL ?? 'false') === 'true',
     synchronize: (process.env.DB_SYNCHRONIZE ?? 'false') === 'true',
     logging: (process.env.DB_LOGGING ?? 'false') === 'true',
   },
@@ -29,14 +30,14 @@ export default () => ({
   },
 
   ai: {
-    apiKey: process.env.AI_GATEWAY_API_KEY ?? '',
-    model: process.env.AI_MODEL ?? 'openai/gpt-4o-mini',
+    apiKey: process.env.GEMINI_API_KEY ?? process.env.AI_GATEWAY_API_KEY ?? '',
+    model: process.env.GEMINI_MODEL ?? process.env.AI_MODEL ?? 'gemini-2.5-flash',
   },
 
   cloudinary: {
-    cloudName: process.env.CLOUDINARY_CLOUD_NAME ?? 'sx2gr72m',
-    apiKey: process.env.CLOUDINARY_API_KEY ?? '795245948955748',
-    apiSecret: process.env.CLOUDINARY_API_SECRET ?? 'sA45pdd_SbwTxE5lF_QKhXx9KZQ',
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME ?? '',
+    apiKey: process.env.CLOUDINARY_API_KEY ?? '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET ?? '',
   },
 
   mail: {

@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   ScrollView,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
@@ -22,10 +23,10 @@ export function LoginModal({ visible, onClose }: LoginModalProps) {
   const { login, register, quickLogin } = useAuth();
   const [isRegisterMode, setIsRegisterMode] = useState(false);
 
-  const [email, setEmail] = useState('baocao@gmail.com');
-  const [password, setPassword] = useState('123456');
-  const [name, setName] = useState('Cao Văn Bảo');
-  const [phone, setPhone] = useState('0332536815');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [role, setRole] = useState<'buyer' | 'agent'>('buyer');
   const [loading, setLoading] = useState(false);
 
@@ -56,7 +57,7 @@ export function LoginModal({ visible, onClose }: LoginModalProps) {
     }
   };
 
-  const handleQuickLogin = async (targetRole: 'buyer' | 'agent' | 'admin') => {
+  const handleQuickLogin = async (targetRole: 'buyer' | 'agent') => {
     await quickLogin(targetRole);
     onClose();
   };
@@ -67,7 +68,14 @@ export function LoginModal({ visible, onClose }: LoginModalProps) {
         <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>{isRegisterMode ? 'Đăng ký Tài khoản' : 'Đăng nhập Hệ thống'}</Text>
+            <View style={styles.headerBrand}>
+              <Image
+                source={require('../../assets/splash-icon.png')}
+                style={styles.headerLogo}
+                resizeMode="contain"
+              />
+              <Text style={styles.headerTitle}>{isRegisterMode ? 'Đăng ký Tài khoản' : 'Đăng nhập BDS Pro'}</Text>
+            </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color="#64748b" />
             </TouchableOpacity>
@@ -89,11 +97,6 @@ export function LoginModal({ visible, onClose }: LoginModalProps) {
                 <TouchableOpacity style={styles.demoBtn} onPress={() => handleQuickLogin('agent')}>
                   <Ionicons name="briefcase" size={14} color="#0284c7" />
                   <Text style={styles.demoBtnText}>Môi giới</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.demoBtn} onPress={() => handleQuickLogin('admin')}>
-                  <Ionicons name="shield-checkmark" size={14} color="#7c3aed" />
-                  <Text style={styles.demoBtnText}>Admin</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -226,6 +229,16 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
+  },
+  headerBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  headerLogo: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
   },
   headerTitle: {
     fontSize: 17,

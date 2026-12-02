@@ -1,18 +1,30 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Bot, MessageSquare } from 'lucide-react';
 import { RealtimeChatBox } from '@/components/chat/RealtimeChatBox';
 import { ChatbotView } from '@/pages/shared/ChatbotView';
 import { CLIENT_ROUTES } from '@/config/routes';
+import { useAuth } from '@/context/AuthContext';
 
 export function ClientChatPage() {
+  const { user } = useAuth();
+  const isLoggedIn = !!user;
+
   const [searchParams, setSearchParams] = useSearchParams();
   const convId = searchParams.get('conv') || undefined;
-  const initialTab = convId ? 'broker' : searchParams.get('tab') === 'broker' ? 'broker' : 'ai';
+  const initialTab = isLoggedIn && (convId || searchParams.get('tab') === 'broker') ? 'broker' : 'ai';
 
   const [activeTab, setActiveTab] = useState<'ai' | 'broker'>(initialTab);
 
+  // Khi chưa đăng nhập: Luôn đảm bảo chỉ hiển thị tab AI
+  useEffect(() => {
+    if (!isLoggedIn && activeTab === 'broker') {
+      setActiveTab('ai');
+    }
+  }, [isLoggedIn, activeTab]);
+
   const switchTab = (tab: 'ai' | 'broker') => {
+    if (!isLoggedIn && tab === 'broker') return;
     setActiveTab(tab);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set('tab', tab);
@@ -48,33 +60,35 @@ export function ClientChatPage() {
           </div>
         </div>
 
-        {/* Tab pill toggle */}
-        <div className="flex rounded-2xl bg-slate-100 p-1.5 shadow-inner">
-          <button
-            type="button"
-            onClick={() => switchTab('ai')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
-              activeTab === 'ai'
-                ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Bot className="h-4 w-4" />
-            <span>🤖 Trợ lý AI Thông Minh</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => switchTab('broker')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
-              activeTab === 'broker'
-                ? 'bg-white text-emerald-700 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <MessageSquare className="h-4 w-4" />
-            <span>💬 Chat với Môi giới</span>
-          </button>
-        </div>
+        {/* Tab pill toggle: Chỉ hiển thị nút Chat với Môi giới khi ĐÃ ĐĂNG NHẬP */}
+        {isLoggedIn && (
+          <div className="flex rounded-2xl bg-slate-100 p-1.5 shadow-inner">
+            <button
+              type="button"
+              onClick={() => switchTab('ai')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                activeTab === 'ai'
+                  ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Bot className="h-4 w-4" />
+              <span>🤖 Trợ lý AI Thông Minh</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => switchTab('broker')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                activeTab === 'broker'
+                  ? 'bg-white text-emerald-700 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <MessageSquare className="h-4 w-4" />
+              <span>💬 Chat với Môi giới</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Main Tab View */}
@@ -82,7 +96,7 @@ export function ClientChatPage() {
         <ChatbotView
           title="Trợ lý AI BDS Pro"
           description="Hỏi bất kỳ điều gì: Tìm nhà theo giá tiền, khu vực, thủ tục sổ hồng hoặc lãi suất vay mua nhà."
-          transferPath={CLIENT_ROUTES.activity}
+          transferPath={isLoggedIn ? CLIENT_ROUTES.activity : undefined}
           transferLabel="Chuyển sang nhắn tin với môi giới thật"
         />
       ) : (
@@ -93,3 +107,4 @@ export function ClientChatPage() {
     </div>
   );
 }
+

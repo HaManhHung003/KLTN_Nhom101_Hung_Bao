@@ -165,3 +165,10 @@ body {
 .leaflet-bottom {
   z-index: 70 !important;
 }
+
+/* Custom map pin styling without default white border box */
+.custom-picker-pin-wrapper,
+.custom-picker-pin-marker {
+  background: transparent !important;
+  border: none !important;
+}

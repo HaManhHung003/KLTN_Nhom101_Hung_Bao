@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle, Send, AlertCircle, Loader2 } from 'lucide-react'
 import { MapPinPicker } from '@/components/broker/MapPinPicker'
@@ -24,6 +24,101 @@ import { propertyService } from '@/services/property.service'
 
 const CATEGORIES: PropertyType[] = ['apartment', 'house', 'land', 'villa']
 
+// Helper matching province/city from raw Nominatim address data
+function matchProvince(raw: string, displayName = ''): string {
+  const combined = `${raw} ${displayName}`.toLowerCase();
+  if (
+    combined.includes('hồ chí minh') ||
+    combined.includes('ho chi minh') ||
+    combined.includes('sài gòn') ||
+    combined.includes('sai gon') ||
+    combined.includes('tphcm') ||
+    combined.includes('tp.hcm')
+  ) {
+    return 'TP. Hồ Chí Minh';
+  }
+  if (combined.includes('hà nội') || combined.includes('ha noi')) {
+    return 'Hà Nội';
+  }
+  if (combined.includes('bình dương') || combined.includes('binh duong')) {
+    return 'Bình Dương';
+  }
+  if (combined.includes('đà nẵng') || combined.includes('da nang')) {
+    return 'Đà Nẵng';
+  }
+  if (combined.includes('đồng nai') || combined.includes('dong nai')) {
+    return 'Đồng Nai';
+  }
+  if (
+    combined.includes('bà rịa') ||
+    combined.includes('ba ria') ||
+    combined.includes('vũng tàu') ||
+    combined.includes('vung tau')
+  ) {
+    return 'Bà Rịa - Vũng Tàu';
+  }
+  if (combined.includes('long an')) {
+    return 'Long An';
+  }
+
+  // Look for any province in the PROVINCES array
+  const found = PROVINCES.find((p) => {
+    const pClean = p.replace(/^tp\.\s*/i, '').toLowerCase();
+    return combined.includes(pClean);
+  });
+  return found || raw || '';
+}
+
+// Helper matching district from raw Nominatim address data
+function matchDistrict(rawDistrict: string, prov: string, displayName = ''): string {
+  const districtList = DISTRICTS[prov] ?? [];
+  const text = `${rawDistrict} ${displayName}`.toLowerCase();
+
+  // Strip prefixes like "quận", "huyện", "thị xã", "thành phố"
+  const cleanRaw = rawDistrict
+    .replace(/^(quận|huyện|thành phố|thị xã|tp\.|tx\.)\s+/i, '')
+    .trim()
+    .toLowerCase();
+
+  // 1. Direct or normalized match with DISTRICTS[prov]
+  for (const d of districtList) {
+    const cleanD = d.replace(/^(quận|huyện|thành phố|thị xã|tp\.|tx\.)\s+/i, '').trim().toLowerCase();
+    if (cleanRaw && (cleanD === cleanRaw || d.toLowerCase() === rawDistrict.toLowerCase())) {
+      return d;
+    }
+  }
+
+  // 2. Substring matching in rawDistrict or full displayName
+  for (const d of districtList) {
+    const cleanD = d.replace(/^(quận|huyện|thành phố|thị xã|tp\.|tx\.)\s+/i, '').trim().toLowerCase();
+    if (cleanD.length >= 2 && text.includes(cleanD)) {
+      return d;
+    }
+  }
+
+  return rawDistrict || '';
+}
+
+// Helper matching ward/commune from raw Nominatim address data
+function matchWard(rawWard: string, prov: string, dist: string): string {
+  const wardList = (prov && dist && WARDS[prov]?.[dist]) ? WARDS[prov][dist] : [];
+  if (!rawWard) return '';
+
+  const cleanRaw = rawWard
+    .replace(/^(phường|xã|thị trấn)\s+/i, '')
+    .trim()
+    .toLowerCase();
+
+  for (const w of wardList) {
+    const cleanW = w.replace(/^(phường|xã|thị trấn)\s+/i, '').trim().toLowerCase();
+    if (cleanW === cleanRaw || w.toLowerCase() === rawWard.toLowerCase()) {
+      return w;
+    }
+  }
+
+  return rawWard;
+}
+
 interface BrokerCreatePropertyPageProps {
   onSuccess?: () => void
 }
@@ -36,6 +131,48 @@ export function BrokerCreatePropertyPage({ onSuccess }: BrokerCreatePropertyPage
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [stepError, setStepError] = useState<string | null>(null)
+  const [geocodingArea, setGeocodingArea] = useState(false)
+
+  useEffect(() => {
+    try {
+      // Nạp bản nháp từ Trợ lý AI nếu người dùng chuyển từ khung chat sang form đầy đủ
+      const aiDraftRaw = sessionStorage.getItem('bdspro_ai_draft_property')
+      if (aiDraftRaw) {
+        const d = JSON.parse(aiDraftRaw)
+        sessionStorage.removeItem('bdspro_ai_draft_property')
+        setForm((prev) => ({
+          ...prev,
+          title: d.title || prev.title,
+          description: d.description || prev.description,
+          transactionType: d.transactionType || prev.transactionType,
+          category: d.type || prev.category,
+          price: d.price ? String(d.price) : prev.price,
+          area: d.area ? String(d.area) : prev.area,
+          province: matchProvince(d.city || '', d.address || '') || prev.province,
+          district: d.district || prev.district,
+          street: d.address || prev.street,
+          bedrooms: d.bedrooms !== undefined ? String(d.bedrooms) : prev.bedrooms,
+          bathrooms: d.bathrooms !== undefined ? String(d.bathrooms) : prev.bathrooms,
+          legalStatus: d.legalStatus || prev.legalStatus,
+          latitude: d.latitude || prev.latitude,
+          longitude: d.longitude || prev.longitude,
+        }))
+        return
+      }
+
+      const raw = localStorage.getItem('bdspro_broker_location')
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        // Tự động căn chỉnh tọa độ bản đồ vào vị trí GPS của môi giới nếu form đang ở tọa độ mặc định
+        setForm((prev) => {
+          if (prev.latitude === 10.7769 && prev.longitude === 106.7009 && parsed.lat && parsed.lng) {
+            return { ...prev, latitude: parsed.lat, longitude: parsed.lng }
+          }
+          return prev
+        })
+      }
+    } catch {}
+  }, [])
 
   function patch(patch: Partial<ListingWizardForm>) {
     setForm((prev) => ({ ...prev, ...patch }))
@@ -118,9 +255,14 @@ export function BrokerCreatePropertyPage({ onSuccess }: BrokerCreatePropertyPage
     setStep((s) => Math.max(s - 1, 1))
   }
 
-  async function handleGeocodeArea() {
-    const areaQuery = [form.ward, form.district, form.province].filter(Boolean).join(', ');
+  async function handleGeocodeArea(customArea?: { province?: string; district?: string; ward?: string }) {
+    const prov = customArea?.province ?? form.province;
+    const dist = customArea?.district ?? form.district;
+    const wrd = customArea?.ward ?? form.ward;
+    const areaQuery = [wrd, dist, prov].filter(Boolean).join(', ');
     if (!areaQuery.trim()) return;
+
+    setGeocodingArea(true);
     try {
       const res = await fetch(
         `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
@@ -135,8 +277,26 @@ export function BrokerCreatePropertyPage({ onSuccess }: BrokerCreatePropertyPage
       }
     } catch {
       // Ignore network errors
+    } finally {
+      setGeocodingArea(false);
     }
   }
+
+  // Tự động định vị khu vực khi đổi dropdown Tỉnh/Quận/Phường
+  const handleProvinceChange = (newProv: string) => {
+    patch({ province: newProv, district: '', ward: '' });
+    handleGeocodeArea({ province: newProv, district: '', ward: '' });
+  };
+
+  const handleDistrictChange = (newDist: string) => {
+    patch({ district: newDist, ward: '' });
+    handleGeocodeArea({ province: form.province, district: newDist, ward: '' });
+  };
+
+  const handleWardChange = (newWard: string) => {
+    patch({ ward: newWard });
+    handleGeocodeArea({ province: form.province, district: form.district, ward: newWard });
+  };
 
   async function handleSubmit() {
     if (!validateCurrentStep(4)) {
@@ -316,17 +476,39 @@ export function BrokerCreatePropertyPage({ onSuccess }: BrokerCreatePropertyPage
         {/* Step 2 — Location */}
         {step === 2 && (
           <div className="space-y-4">
-            <h2 className="font-bold text-slate-900">Bước 2: Vị trí</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-slate-900">Bước 2: Vị trí bất động sản</h2>
+                <p className="text-xs text-slate-500">
+                  Chọn khu vực hành chính và ghim tọa độ vị trí chính xác trên bản đồ số
+                </p>
+              </div>
+
+              {geocodingArea && (
+                <div className="flex items-center gap-1.5 rounded-xl bg-brand-50 border border-brand-200 px-3 py-1 text-xs font-semibold text-brand-700 animate-pulse">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Đang tự động định vị khu vực trên bản đồ...</span>
+                </div>
+              )}
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="text-sm font-medium text-slate-700">Tỉnh/Thành phố *</label>
                 <select
                   value={form.province}
-                  onChange={(e) => patch({ province: e.target.value, district: '', ward: '' })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm"
+                  onChange={(e) => handleProvinceChange(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm bg-white outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
                 >
                   <option value="">Chọn Tỉnh/Thành phố</option>
-                  {PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
+                  {PROVINCES.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                  {form.province && !PROVINCES.includes(form.province) && (
+                    <option value={form.province}>{form.province}</option>
+                  )}
                 </select>
               </div>
               <div>
@@ -334,11 +516,18 @@ export function BrokerCreatePropertyPage({ onSuccess }: BrokerCreatePropertyPage
                 <select
                   value={form.district}
                   disabled={!form.province}
-                  onChange={(e) => patch({ district: e.target.value, ward: '' })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm disabled:opacity-50"
+                  onChange={(e) => handleDistrictChange(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm bg-white disabled:opacity-50 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
                 >
                   <option value="">Chọn quận/huyện</option>
-                  {districts.map((d) => <option key={d} value={d}>{d}</option>)}
+                  {districts.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                  {form.district && !districts.includes(form.district) && (
+                    <option value={form.district}>{form.district}</option>
+                  )}
                 </select>
               </div>
               <div>
@@ -346,33 +535,56 @@ export function BrokerCreatePropertyPage({ onSuccess }: BrokerCreatePropertyPage
                 <select
                   value={form.ward}
                   disabled={!form.district}
-                  onChange={(e) => patch({ ward: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm disabled:opacity-50"
+                  onChange={(e) => handleWardChange(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm bg-white disabled:opacity-50 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
                 >
                   <option value="">Chọn phường/xã</option>
-                  {wards.map((w) => <option key={w} value={w}>{w}</option>)}
+                  {wards.map((w) => (
+                    <option key={w} value={w}>
+                      {w}
+                    </option>
+                  ))}
+                  {form.ward && !wards.includes(form.ward) && (
+                    <option value={form.ward}>{form.ward}</option>
+                  )}
                 </select>
               </div>
             </div>
-
-            {form.district && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleGeocodeArea}
-                  className="flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition shadow-sm"
-                >
-                  📍 Định vị khu vực ({[form.ward, form.district, form.province].filter(Boolean).join(', ')}) trên bản đồ
-                </button>
-              </div>
-            )}
 
             <MapPinPicker
               latitude={form.latitude}
               longitude={form.longitude}
               streetAddress={form.street}
+              province={form.province}
+              district={form.district}
+              ward={form.ward}
               onChange={(lat, lng) => patch({ latitude: lat, longitude: lng })}
               onStreetAddressChange={(address) => patch({ street: address })}
+              onAutoMatchedLocation={(matched) => {
+                const matchedProv = matchProvince(matched.province || '', matched.displayName || '');
+                const effectiveProv = matchedProv || form.province;
+                const matchedDist = matchDistrict(matched.district || '', effectiveProv, matched.displayName || '');
+                const effectiveDist = matchedDist || form.district;
+                const matchedWard = matchWard(matched.ward || '', effectiveProv, effectiveDist);
+
+                const updates: Partial<ListingWizardForm> = {};
+                if (matchedProv && matchedProv !== form.province) {
+                  updates.province = matchedProv;
+                }
+                if (matchedDist && matchedDist !== form.district) {
+                  updates.district = matchedDist;
+                }
+                if (matchedWard && matchedWard !== form.ward) {
+                  updates.ward = matchedWard;
+                }
+                if (matched.street && matched.street !== form.street) {
+                  updates.street = matched.street;
+                }
+
+                if (Object.keys(updates).length > 0) {
+                  patch(updates);
+                }
+              }}
             />
           </div>
         )}

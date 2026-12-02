@@ -31,6 +31,7 @@ export function PostPropertyModal({ visible, onClose, onSuccess }: PostPropertyM
   const [city, setCity] = useState('Hồ Chí Minh');
   const [bedrooms, setBedrooms] = useState('2');
   const [bathrooms, setBathrooms] = useState('2');
+  const [legalStatus, setLegalStatus] = useState<'so_hong' | 'so_do' | 'hop_dong' | 'cho_so'>('so_hong');
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -50,35 +51,37 @@ export function PostPropertyModal({ visible, onClose, onSuccess }: PostPropertyM
 
     try {
       setLoading(true);
+      const defaultImg =
+        'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80';
       const payload = {
-        title,
+        title: title.trim(),
         price,
         area,
         type,
         transactionType,
-        address,
-        district,
-        city,
+        legalStatus,
+        address: address.trim(),
+        district: district.trim() || 'Thành phố Thủ Đức',
+        city: city.trim() || 'TP. Hồ Chí Minh',
         bedrooms: Number(bedrooms) || 2,
         bathrooms: Number(bathrooms) || 2,
-        description: description || 'Bất động sản vị trí đẹp, pháp lý hoàn chỉnh.',
+        description: description.trim() || 'Bất động sản vị trí đẹp, pháp lý rõ ràng.',
         latitude: 10.8231,
         longitude: 106.7718,
+        images: [defaultImg],
       };
 
       const res = await api.post('/properties', payload);
+      const saved = res.data?.data ?? res.data;
       setLoading(false);
 
       const created: Property = {
-        id: res.data?.id || `p-${Date.now()}`,
+        id: saved?.id || `p-${Date.now()}`,
         ...payload,
-        images: [
-          'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80',
-        ],
-        ownerName: 'Môi giới BDS Pro',
+        ownerName: saved?.owner?.name || 'Môi giới BDS Pro',
       };
 
-      Alert.alert('Thành công', 'Bài đăng BĐS mới của bạn đã được khởi tạo thành công!', [
+      Alert.alert('Thành công', 'Tin đăng BĐS mới đã được gửi kiểm duyệt trên hệ thống!', [
         {
           text: 'Đóng',
           onPress: () => {
@@ -89,30 +92,10 @@ export function PostPropertyModal({ visible, onClose, onSuccess }: PostPropertyM
       ]);
     } catch (e: any) {
       setLoading(false);
-      // Fallback local creation
-      const created: Property = {
-        id: `p-${Date.now()}`,
-        title,
-        price,
-        area,
-        type,
-        transactionType,
-        address,
-        district,
-        city,
-        bedrooms: Number(bedrooms) || 2,
-        bathrooms: Number(bathrooms) || 2,
-        description,
-        latitude: 10.8231,
-        longitude: 106.7718,
-        images: [
-          'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80',
-        ],
-        ownerName: 'Môi giới BDS Pro',
-      };
-      Alert.alert('Thành công', 'Đã lưu tin đăng BĐS mới thành công!');
-      onClose();
-      onSuccess(created);
+      const msg =
+        e.response?.data?.message ||
+        'Không thể gửi tin đăng lên máy chủ. Vui lòng kiểm tra đăng nhập tài khoản Môi giới và kết nối mạng.';
+      Alert.alert('Không thể đăng tin', Array.isArray(msg) ? msg.join('; ') : msg);
     }
   };
 
@@ -208,6 +191,44 @@ export function PostPropertyModal({ visible, onClose, onSuccess }: PostPropertyM
                   value={bathrooms}
                   onChangeText={setBathrooms}
                 />
+              </View>
+            </View>
+
+            {/* Legal Status */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Giấy tờ pháp lý *</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {(
+                  [
+                    { id: 'so_hong', label: 'Sổ hồng' },
+                    { id: 'so_do', label: 'Sổ đỏ' },
+                    { id: 'hop_dong', label: 'Hợp đồng MB' },
+                    { id: 'cho_so', label: 'Chờ sổ' },
+                  ] as const
+                ).map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    onPress={() => setLegalStatus(item.id)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 7,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: legalStatus === item.id ? '#059669' : '#cbd5e1',
+                      backgroundColor: legalStatus === item.id ? '#ecfdf5' : '#f8fafc',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: legalStatus === item.id ? '#059669' : '#475569',
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
               </View>
             </View>
 

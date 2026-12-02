@@ -9,6 +9,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { adminStats } from '@/data/mockData'
+import { BrandMark } from '@/components/common/BrandMark'
 import type { User } from '@/types'
 
 const navItems = [
@@ -32,11 +33,11 @@ export function AdminLayout({ user, notificationCount }: AdminLayoutProps) {
       <aside className="flex w-60 shrink-0 flex-col bg-slate-900 text-slate-300">
         <div className="border-b border-slate-800 px-5 py-5">
           <Link to="/admin" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-sm font-bold text-white ring-1 ring-white/20">
-              BP
-            </div>
+            <BrandMark size="md" />
             <div>
-              <p className="font-bold text-white">BDS Pro</p>
+              <p className="font-extrabold text-white tracking-tight">
+                BDS <span className="text-emerald-400">Pro</span>
+              </p>
               <p className="text-xs text-slate-400">Console Quản trị</p>
             </div>
           </Link>
@@ -74,11 +75,21 @@ export function AdminLayout({ user, notificationCount }: AdminLayoutProps) {
 
         <div className="border-t border-slate-800 p-4">
           <div className="flex items-center gap-3">
-            <img src={user.avatar} alt="" className="h-9 w-9 rounded-full ring-2 ring-slate-700" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-white">{user.name}</p>
-              <p className="text-xs text-slate-500">Admin</p>
-            </div>
+            <Link
+              to="/admin/profile"
+              className="flex items-center gap-3 min-w-0 flex-1 group hover:opacity-90 transition"
+              title="Chỉnh sửa thông tin cá nhân"
+            >
+              <img
+                src={user.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(user.name)}`}
+                alt=""
+                className="h-9 w-9 rounded-full ring-2 ring-slate-700 group-hover:ring-slate-500 transition object-cover shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-white group-hover:text-amber-400 transition">{user.name}</p>
+                <p className="text-xs text-slate-500">Admin</p>
+              </div>
+            </Link>
             <Link to="/admin/notifications" className="relative rounded-lg p-1.5 hover:bg-white/10">
               <Bell className="h-4 w-4" />
               {notificationCount > 0 && (

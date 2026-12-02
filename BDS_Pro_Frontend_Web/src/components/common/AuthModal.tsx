@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Mail, Lock, User as UserIcon, Phone } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { BrandMark } from '@/components/common/BrandMark';
 import type { UserRole } from '@/types';
 
 interface AuthModalProps {
@@ -69,6 +70,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
 
         {/* Title & Tabs */}
         <div className="mb-6 text-center">
+          <div className="mb-3 inline-flex items-center justify-center gap-2">
+            <BrandMark size="md" />
+            <span className="text-xl font-extrabold tracking-tight text-slate-900">
+              BDS <span className="text-brand-600">Pro</span>
+            </span>
+          </div>
           <h3 className="text-2xl font-bold text-slate-900">
             {mode === 'login' ? 'Đăng nhập tài khoản' : 'Đăng ký tài khoản mới'}
           </h3>

@@ -83,9 +83,9 @@ export class AuthController {
 
   @ApiBearerAuth()
   @Get('me')
-  @ApiOperation({ summary: 'Thông tin phiên đăng nhập hiện tại' })
+  @ApiOperation({ summary: 'Thông tin phiên đăng nhập hiện tại (kèm avatar, phone từ CSDL)' })
   me(@CurrentUser() user: AuthUser) {
-    return user;
+    return this.authService.getMe(user.id);
   }
 
   @ApiBearerAuth()

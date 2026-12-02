@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { PortalSidebar } from '@/components/layout/shared/PortalSidebar'
 import { BROKER_ROUTES } from '@/config/routes'
 import { brokerNav } from './brokerNav'
-import { chatStorage } from '@/services/chatStorage'
+import { chatService, chatReadService } from '@/services/chat.service'
+import { authStorage } from '@/services/auth.service'
 
 interface BrokerSidebarProps {
   collapsed: boolean
@@ -10,11 +11,18 @@ interface BrokerSidebarProps {
 }
 
 export function BrokerSidebar({ collapsed, onToggle }: BrokerSidebarProps) {
-  const [unreadCount, setUnreadCount] = useState(() => chatStorage.getUnreadCount())
+  const [unreadCount, setUnreadCount] = useState(0)
 
   useEffect(() => {
-    function updateUnread() {
-      setUnreadCount(chatStorage.getUnreadCount())
+    async function updateUnread() {
+      try {
+        const user = authStorage.getUser()
+        const list = await chatService.getConversations()
+        const count = chatReadService.getUnreadCount(list, user?.id)
+        setUnreadCount(count)
+      } catch {
+        // Ignored
+      }
     }
     updateUnread()
     window.addEventListener('bdspro_chat_updated', updateUnread)

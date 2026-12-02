@@ -11,7 +11,9 @@ import { TransactionsModule } from './modules/transactions/transactions.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { AppController } from './app.controller';
 import { UploadModule } from './modules/upload/upload.module';
+import { AiModule } from './modules/ai/ai.module';
 
 @Module({
   imports: [
@@ -39,6 +41,8 @@ import { UploadModule } from './modules/upload/upload.module';
     NotificationsModule,
     AdminModule,
     UploadModule,
+    AiModule,
   ],
+  controllers: [AppController],
 })
 export class AppModule {}

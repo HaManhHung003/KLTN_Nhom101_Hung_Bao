@@ -38,6 +38,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [token]);
 
+  useEffect(() => {
+    const handleUserUpdated = () => {
+      const stored = authService.getCurrentUser();
+      if (stored) {
+        setUser(stored);
+      }
+    };
+    window.addEventListener('bdspro_user_updated', handleUserUpdated);
+    return () => window.removeEventListener('bdspro_user_updated', handleUserUpdated);
+  }, []);
+
   const login = async (dto: LoginDto) => {
     const res = await authService.login(dto);
     setUser(res.user);

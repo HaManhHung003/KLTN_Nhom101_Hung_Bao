@@ -8,9 +8,19 @@ interface AuthContextType {
   token: string | null;
   isLoading: boolean;
   login: (email: string, pass: string) => Promise<{ success: boolean; message?: string }>;
-  register: (payload: { name: string; email: string; pass: string; phone: string; role?: string }) => Promise<{ success: boolean; message?: string }>;
+  register: (payload: {
+    name: string;
+    email: string;
+    pass: string;
+    phone: string;
+    role?: string;
+  }) => Promise<{ success: boolean; message?: string }>;
+  updateProfile: (payload: {
+    name?: string;
+    phone?: string;
+  }) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
-  quickLogin: (role: 'buyer' | 'agent' | 'admin') => Promise<void>;
+  quickLogin: (role: 'buyer' | 'agent') => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
@@ -18,12 +28,27 @@ const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 const AUTH_USER_KEY = '@bds_pro_user';
 const AUTH_TOKEN_KEY = '@bds_pro_token';
 
+function unwrap<T = any>(res: any): T {
+  return (res?.data?.data ?? res?.data ?? res) as T;
+}
+
+function toUserProfile(apiUser: any): UserProfile {
+  return {
+    id: apiUser?.id || '',
+    name: apiUser?.name || 'Người dùng BDS Pro',
+    email: apiUser?.email || '',
+    phone: apiUser?.phone || '',
+    role: apiUser?.role || 'buyer',
+    avatar: apiUser?.avatar || '',
+  };
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Khởi động: Đọc token từ bộ nhớ đệm
+  // Khởi động: Đọc token từ bộ nhớ đệm và đồng bộ hồ sơ mới nhất (avatar, tên, SĐT) từ Backend
   useEffect(() => {
     const loadSavedAuth = async () => {
       try {
@@ -34,9 +59,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(parsedUser);
           setToken(savedToken);
           api.defaults.headers.common['Authorization'] = `Bearer ${savedToken}`;
+
+          if (!savedToken.startsWith('mock_jwt_token_')) {
+            try {
+              const meRes = await api.get('/users/me');
+              const fresh = unwrap(meRes);
+              if (fresh?.id) {
+                const synced = toUserProfile(fresh);
+                setUser(synced);
+                await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(synced));
+              }
+            } catch {
+              // Giữ cache nếu đang offline
+            }
+          }
         }
-      } catch (e) {
-        console.log('Error reading auth cache');
+      } catch {
+        // Bỏ qua lỗi đọc cache
       } finally {
         setIsLoading(false);
       }
@@ -44,21 +83,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loadSavedAuth();
   }, []);
 
-  // Đăng nhập
+  // Đăng nhập thật vào Backend (đồng bộ 100% tài khoản User & Agent với bản Web)
   const login = async (email: string, pass: string) => {
     try {
-      const res = await api.post('/auth/login', { email, password: pass });
-      const { accessToken, user: apiUser } = res.data;
+      const res = await api.post('/auth/login', { email: email.trim(), password: pass });
+      const data = unwrap(res);
+      const accessToken: string | undefined = data?.accessToken;
+      const apiUser = data?.user;
 
-      const profile: UserProfile = {
-        id: apiUser.id,
-        name: apiUser.name || 'Người dùng BDS Pro',
-        email: apiUser.email,
-        phone: apiUser.phone || '0332536815',
-        role: apiUser.role || 'buyer',
-        avatar: apiUser.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-      };
+      if (!accessToken || !apiUser) {
+        return { success: false, message: 'Phản hồi máy chủ không hợp lệ.' };
+      }
 
+      const profile = toUserProfile(apiUser);
       setUser(profile);
       setToken(accessToken);
       api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
@@ -68,44 +105,67 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       return { success: true };
     } catch (e: any) {
+      const msg = e.response?.data?.message || e.message || 'Email hoặc mật khẩu không chính xác!';
       return {
         success: false,
-        message: e.response?.data?.message || 'Đăng nhập không thành công. Vui lòng kiểm tra lại!',
+        message: Array.isArray(msg) ? msg.join('; ') : msg,
       };
     }
   };
 
-  // Đăng ký
-  const register = async (payload: { name: string; email: string; pass: string; phone: string; role?: string }) => {
+  // Đăng ký tài khoản mới
+  const register = async (payload: {
+    name: string;
+    email: string;
+    pass: string;
+    phone: string;
+    role?: string;
+  }) => {
     try {
       const res = await api.post('/auth/register', {
-        name: payload.name,
-        email: payload.email,
+        name: payload.name.trim(),
+        email: payload.email.trim(),
         password: payload.pass,
-        phone: payload.phone,
-        role: payload.role || 'buyer',
+        phone: payload.phone.trim(),
+        role: payload.role === 'agent' ? 'agent' : 'buyer',
       });
-      const { accessToken, user: apiUser } = res.data;
+      const data = unwrap(res);
+      const accessToken: string | undefined = data?.accessToken;
+      const apiUser = data?.user;
+
       if (accessToken && apiUser) {
-        const profile: UserProfile = {
-          id: apiUser.id,
-          name: apiUser.name,
-          email: apiUser.email,
-          phone: apiUser.phone,
-          role: apiUser.role,
-          avatar: apiUser.avatar,
-        };
+        const profile = toUserProfile(apiUser);
         setUser(profile);
         setToken(accessToken);
+        api.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
         await AsyncStorage.setItem(AUTH_TOKEN_KEY, accessToken);
         await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(profile));
       }
       return { success: true };
     } catch (e: any) {
+      const msg = e.response?.data?.message || 'Đăng ký không thành công. Email có thể đã tồn tại!';
       return {
         success: false,
-        message: e.response?.data?.message || 'Đăng ký không thành công. Email có thể đã tồn tại!',
+        message: Array.isArray(msg) ? msg.join('; ') : msg,
       };
+    }
+  };
+
+  // Cập nhật thông tin cá nhân đồng bộ MySQL
+  const updateProfile = async (payload: { name?: string; phone?: string }) => {
+    try {
+      const res = await api.patch('/users/me', payload);
+      const fresh = unwrap(res);
+      const updated: UserProfile = {
+        ...(user || { id: '', name: '', email: '', role: 'buyer' }),
+        ...toUserProfile(fresh),
+      };
+      setUser(updated);
+      await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
+      return { success: true };
+    } catch (e: any) {
+      const msg = e.response?.data?.message || 'Không thể cập nhật thông tin cá nhân.';
+      return { success: false, message: Array.isArray(msg) ? msg.join('; ') : msg };
     }
   };
 
@@ -118,36 +178,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await AsyncStorage.removeItem(AUTH_USER_KEY);
   };
 
-  // Đăng nhập nhanh 1-chạm (Dành cho Demo KLTN)
-  const quickLogin = async (role: 'buyer' | 'agent' | 'admin') => {
-    const mockUsers: Record<string, UserProfile> = {
+  // Đăng nhập nhanh cho Demo (ưu tiên gọi đăng nhập tài khoản thật trước, fallback nếu offline)
+  const quickLogin = async (role: 'buyer' | 'agent') => {
+    const candidates =
+      role === 'agent'
+        ? [
+            { email: 'vanbao@bdspro.vn', pass: '123456' },
+            { email: 'vanbao@bdspro.vn', pass: 'Agent@123' },
+            { email: 'vanbao@bdspro.vn', pass: 'Password@123' },
+          ]
+        : [
+            { email: 'minhanh@gmail.com', pass: '123456' },
+            { email: 'minhanh@gmail.com', pass: 'Buyer@123' },
+            { email: 'buyer@bdspro.vn', pass: '123456' },
+          ];
+
+    for (const c of candidates) {
+      const attempt = await login(c.email, c.pass);
+      if (attempt.success) return;
+    }
+
+    // Fallback chế độ xem trước khi không kết nối được máy chủ
+    const fallbackUsers: Record<'buyer' | 'agent', UserProfile> = {
       buyer: {
         id: 'u-buyer',
-        name: 'Cao Văn Bảo (Khách hàng)',
-        email: 'baocao@gmail.com',
-        phone: '0332536815',
+        name: 'Nguyễn Minh Anh',
+        email: 'minhanh@gmail.com',
+        phone: '0901234567',
         role: 'buyer',
-        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
+        avatar: '',
       },
       agent: {
         id: 'u-agent',
-        name: 'Hà Mạnh Hưng (Môi giới cấp 1)',
-        email: 'manhhung@bdspro.vn',
-        phone: '0909123456',
+        name: 'Trần Văn Bảo',
+        email: 'vanbao@bdspro.vn',
+        phone: '0332536815',
         role: 'agent',
-        avatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=200&q=80',
-      },
-      admin: {
-        id: 'u-admin',
-        name: 'Quản trị viên Hệ thống',
-        email: 'admin@bdspro.vn',
-        phone: '0999888777',
-        role: 'admin',
-        avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80',
+        avatar: '',
       },
     };
 
-    const targetUser = mockUsers[role];
+    const targetUser = fallbackUsers[role];
     setUser(targetUser);
     setToken('mock_jwt_token_' + role);
     await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(targetUser));
@@ -155,7 +226,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, register, logout, quickLogin }}>
+    <AuthContext.Provider
+      value={{ user, token, isLoading, login, register, updateProfile, logout, quickLogin }}
+    >
       {children}
     </AuthContext.Provider>
   );

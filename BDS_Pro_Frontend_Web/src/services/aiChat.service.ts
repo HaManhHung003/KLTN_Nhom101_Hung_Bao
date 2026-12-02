@@ -1,4 +1,5 @@
-import type { Property } from '@/types';
+import type { Property, PropertyType } from '@/types';
+import { api } from '@/services/api';
 import { propertyService } from '@/services/property.service';
 import { calculateDistanceKm } from '@/utils/location';
 import { formatPrice } from '@/utils/format';
@@ -7,9 +8,34 @@ export interface PropertyWithDistance extends Property {
   distanceKm?: number;
 }
 
+export interface AiPropertyDraft {
+  title: string;
+  description: string;
+  type: PropertyType;
+  transactionType: 'sale' | 'rent';
+  price: number;
+  area: number;
+  bedrooms: number;
+  bathrooms: number;
+  legalStatus: string;
+  address: string;
+  district: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface AiHistoryMessage {
+  role: 'user' | 'model';
+  content: string;
+}
+
 export interface AiResponseResult {
   reply: string;
   matchedProperties: PropertyWithDistance[];
+  draftProperty?: AiPropertyDraft | null;
+  provider?: 'gemini' | 'fallback';
+  model?: string;
   detectedLocationIntent?: boolean;
   needsLocationPermission?: boolean;
 }
@@ -81,9 +107,37 @@ export class AiChatEngine {
 
   static async generateReply(
     userPrompt: string,
-    userCoords?: { lat: number; lng: number } | null
+    userCoords?: { lat: number; lng: number } | null,
+    history: AiHistoryMessage[] = []
   ): Promise<AiResponseResult> {
     const raw = userPrompt.trim();
+
+    // Ưu tiên gọi Backend AI (/ai/chat) — kết nối Gemini API + dữ liệu thật MySQL + đăng tin môi giới
+    try {
+      const res: any = await api.post('/ai/chat', {
+        message: raw,
+        history: history.slice(-8),
+        userCoords: userCoords || undefined,
+      });
+
+      if (res && typeof res.reply === 'string') {
+        const matchedProperties: PropertyWithDistance[] = Array.isArray(res.matchedProperties)
+          ? res.matchedProperties
+          : [];
+        return {
+          reply: res.reply,
+          matchedProperties,
+          draftProperty: res.draftProperty ?? null,
+          provider: res.provider,
+          model: res.model,
+          detectedLocationIntent: res.detectedLocationIntent,
+          needsLocationPermission: res.needsLocationPermission,
+        };
+      }
+    } catch {
+      // Nếu backend chưa bật hoặc mất mạng -> tự động chuyển về bộ lọc nội bộ trên client
+    }
+
     const lower = raw.toLowerCase();
     const allProps = await this.getRealProperties();
 

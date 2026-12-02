@@ -15,11 +15,10 @@ export function Tabs({ tabs, active, onChange, className = '' }: TabsProps) {
           key={tab.id}
           type="button"
           onClick={() => onChange(tab.id)}
-          className={`relative flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-            active === tab.id
-              ? 'bg-white text-slate-900 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
+          className={`relative flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${active === tab.id
+            ? 'bg-white text-slate-900 shadow-sm'
+            : 'text-slate-600 hover:text-slate-900'
+            }`}
         >
           {tab.label}
           {tab.badge !== undefined && tab.badge > 0 && (
@@ -37,9 +36,10 @@ interface TabPanelProps {
   active: string
   id: string
   children: ReactNode
+  className?: string
 }
 
-export function TabPanel({ active, id, children }: TabPanelProps) {
+export function TabPanel({ active, id, children, className = '' }: TabPanelProps) {
   if (active !== id) return null
-  return <div className="animate-fade-in">{children}</div>
+  return <div className={`animate-fade-in ${className}`}>{children}</div>
 }
