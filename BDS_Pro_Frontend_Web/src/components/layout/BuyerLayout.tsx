@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { Bell, Bot, CalendarDays, Heart, Home, LogOut, Search, User } from 'lucide-react'
+import { BrandMark } from '@/components/common/BrandMark'
 import type { User as UserType } from '@/types'
 
 const navItems = [
@@ -23,11 +24,11 @@ export function BuyerLayout({ user, notificationCount }: BuyerLayoutProps) {
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link to="/buyer" className="flex shrink-0 items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-600 to-teal-600 text-sm font-bold text-white shadow-md shadow-sky-200">
-              BP
-            </div>
-            <span className="hidden font-bold text-slate-900 sm:block">BDS Pro</span>
+          <Link to="/buyer" className="flex shrink-0 items-center gap-2.5">
+            <BrandMark size="md" />
+            <span className="hidden font-extrabold tracking-tight text-slate-900 sm:block">
+              BDS <span className="text-brand-600">Pro</span>
+            </span>
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">

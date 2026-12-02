@@ -1,11 +1,20 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Bot, MapPin, Shield, Sparkles } from 'lucide-react'
 import { BrandLogo } from '@/components/layout/shared/BrandLogo'
 import { PropertyCard } from '@/components/common/PropertyCard'
-import { properties } from '@/data/mockData'
+import { propertyService } from '@/services/property.service'
+import type { Property } from '@/types'
 
 export function LandingPage() {
-  const featured = properties.filter((p) => p.status === 'active').slice(0, 3)
+  const [featured, setFeatured] = useState<Property[]>([])
+
+  useEffect(() => {
+    propertyService
+      .getFeatured(3)
+      .then((res) => setFeatured(res.data || []))
+      .catch(() => setFeatured([]))
+  }, [])
 
   return (
     <div className="min-h-screen bg-white">
@@ -50,14 +59,14 @@ export function LandingPage() {
             </h1>
             <p className="mt-6 text-lg text-emerald-100">
               Số hóa quy trình tìm kiếm, đặt lịch xem nhà, chat real-time và đặt cọc an toàn.
-              Tích hợp AI gợi ý BĐS phù hợp nhu cầu của bạn.
+              Tích hợp Trợ lý AI Gemini gợi ý BĐS & hỗ trợ đăng tin bằng giọng nói.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
                 to="/client"
                 className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 font-semibold text-brand-700 transition hover:bg-brand-50"
               >
-                Khám phá ngay (Chế độ Khách)
+                Khám phá ngay
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <a
@@ -91,10 +100,10 @@ export function LandingPage() {
         </p>
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: MapPin, title: 'Bản đồ tương tác', desc: 'Tìm kiếm theo bán kính, tọa độ và tiện ích xung quanh' },
-            { icon: Bot, title: 'Trợ lý AI', desc: 'Phân tích nhu cầu và gợi ý BĐS phù hợp tự động' },
-            { icon: Shield, title: 'Đặt cọc an toàn', desc: 'Cổng thanh toán tích hợp, escrow bảo vệ giao dịch' },
-            { icon: Sparkles, title: 'Bảng điều khiển', desc: 'Phân tích hiệu suất tin đăng và KPI kinh doanh' },
+            { icon: MapPin, title: 'Bản đồ tương tác', desc: 'Tìm kiếm theo bán kính, tọa độ GPS và tiện ích xung quanh' },
+            { icon: Bot, title: 'Trợ lý AI & Voice', desc: 'Tư vấn BĐS từ dữ liệu thật, soạn tin đăng tự động và hỗ trợ giọng nói' },
+            { icon: Shield, title: 'Đặt cọc an toàn', desc: 'Cổng thanh toán tích hợp, escrow bảo vệ giao dịch minh bạch' },
+            { icon: Sparkles, title: 'Bảng điều khiển', desc: 'Phân tích hiệu suất tin đăng và KPI kinh doanh thời gian thực' },
           ].map((f) => (
             <div key={f.title} className="rounded-2xl border border-slate-200 p-6 transition hover:border-brand-200 hover:shadow-lg">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50">
@@ -109,13 +118,26 @@ export function LandingPage() {
 
       <section id="listings" className="bg-slate-50 px-6 py-20">
         <div className="mx-auto max-w-7xl">
-          <h2 className="text-3xl font-bold text-slate-900">BĐS nổi bật</h2>
-          <p className="mt-2 text-slate-500">Dữ liệu demo — sẽ kết nối API sau</p>
-          <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {featured.map((p) => (
-              <PropertyCard key={p.id} property={p} detailPath={`/client/property/${p.id}`} />
-            ))}
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-3xl font-bold text-slate-900">BĐS nổi bật</h2>
+              <p className="mt-2 text-slate-500">Các bất động sản đã kiểm duyệt mới nhất trên hệ thống BDS Pro</p>
+            </div>
+            <Link to="/client/tim-kiem" className="text-sm font-semibold text-brand-600 hover:underline">
+              Xem tất cả tin đăng →
+            </Link>
           </div>
+          {featured.length > 0 ? (
+            <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {featured.map((p) => (
+                <PropertyCard key={p.id} property={p} detailPath={`/client/property/${p.id}`} />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+              Khám phá danh sách bất động sản trực tiếp tại trang tìm kiếm.
+            </div>
+          )}
         </div>
       </section>
 
@@ -135,7 +157,7 @@ export function LandingPage() {
               <h3 className="text-xl font-bold">{r.role}</h3>
               <p className="mt-3 text-sm text-white/80">{r.desc}</p>
               <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold">
-                Xem giao diện <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+                Mở cổng chức năng <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
               </span>
             </Link>
           ))}
@@ -143,7 +165,7 @@ export function LandingPage() {
       </section>
 
       <footer className="border-t border-slate-200 bg-slate-900 px-6 py-8 text-center text-sm text-slate-400">
-        © 2026 BDS Pro — KLTN Nhóm 101 Hùng Bảo · Giao diện demo React + dữ liệu tĩnh
+        © {new Date().getFullYear()} BDS Pro — KLTN Nhóm 101 · Nền tảng Mua bán & Cho thuê Bất động sản thông minh
       </footer>
     </div>
   )

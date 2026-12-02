@@ -24,6 +24,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         logging: config.get<boolean>('database.logging'),
         charset: 'utf8mb4_unicode_ci',
         timezone: 'Z',
+        ssl: config.get<boolean>('database.ssl')
+          ? { rejectUnauthorized: false }
+          : undefined,
         extra: {
           connectionLimit: 20,
         },

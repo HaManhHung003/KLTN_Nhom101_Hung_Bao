@@ -244,9 +244,10 @@ export class AuthService {
         expiresIn: '15m',
       },
     );
+    const isProd = this.config.get<string>('env') === 'production';
     return {
       message: 'Nếu email tồn tại, hướng dẫn đặt lại đã được gửi',
-      resetToken: token,
+      ...(isProd ? {} : { resetToken: token }),
     };
   }
 
@@ -263,6 +264,10 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(dto.password, 10);
     await this.usersService.updatePassword(payload.sub, passwordHash);
     return { success: true, message: 'Đặt lại mật khẩu thành công!' };
+  }
 
+  /** Lấy hồ sơ đầy đủ (gồm avatar, phone, verified...) từ CSDL thay vì chỉ JWT payload. */
+  async getMe(userId: string) {
+    return this.usersService.getProfile(userId);
   }
 }

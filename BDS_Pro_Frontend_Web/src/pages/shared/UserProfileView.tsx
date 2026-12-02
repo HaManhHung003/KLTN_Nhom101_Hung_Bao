@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   AlertCircle,
   BadgeCheck,
@@ -48,9 +48,23 @@ interface UserProfileViewProps {
 export function UserProfileView(_props: UserProfileViewProps = {}) {
   const { user, setUser } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const location = useLocation();
 
   // Active Tab
-  const [activeTab, setActiveTab] = useState<'info' | 'security' | 'stats'>('info');
+  const [activeTab, setActiveTab] = useState<'info' | 'security' | 'stats'>(() => {
+    if (typeof window !== 'undefined' && window.location.hash === '#security') {
+      return 'security';
+    }
+    return 'info';
+  });
+
+  useEffect(() => {
+    if (location.hash === '#security') {
+      setActiveTab('security');
+    } else if (location.hash === '#info') {
+      setActiveTab('info');
+    }
+  }, [location.hash]);
 
   // Form Profile State
   const [name, setName] = useState(user?.name || '');

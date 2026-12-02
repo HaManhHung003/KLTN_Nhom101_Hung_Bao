@@ -43,13 +43,21 @@ export function TopBar({
             </span>
           )}
         </Link>
-        <div className="flex items-center gap-3 border-l border-slate-200 pl-3">
-          <img src={user.avatar} alt={user.name} className="h-9 w-9 rounded-full object-cover ring-2 ring-brand-100" />
+        <Link
+          to={user.role === 'buyer' ? '/client/ca-nhan' : user.role === 'agent' ? '/broker/profile' : '/admin/profile'}
+          className="flex items-center gap-3 border-l border-slate-200 pl-3 group hover:opacity-90 transition"
+          title="Chỉnh sửa thông tin cá nhân"
+        >
+          <img
+            src={user.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(user.name)}`}
+            alt={user.name}
+            className="h-9 w-9 rounded-full object-cover ring-2 ring-brand-100 group-hover:ring-brand-400 transition"
+          />
           <div className="hidden sm:block">
-            <p className="text-sm font-semibold text-slate-900">{user.name}</p>
+            <p className="text-sm font-semibold text-slate-900 group-hover:text-brand-600 transition">{user.name}</p>
             <p className="text-xs text-slate-500 capitalize">{user.role === 'buyer' ? 'Người tìm BĐS' : user.role === 'agent' ? 'Môi giới' : 'Admin'}</p>
           </div>
-        </div>
+        </Link>
         <Link to="/login" className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600" title="Đăng xuất">
           <LogOut className="h-4 w-4" />
         </Link>

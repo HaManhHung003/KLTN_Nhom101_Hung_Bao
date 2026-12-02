@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Tabs, TabPanel } from '@/components/common/Tabs'
 import { AgentChat } from './AgentChat'
-import { chatService, type ConversationItem } from '@/services/chat.service'
+import { chatService, chatReadService, type ConversationItem } from '@/services/chat.service'
 import { authStorage } from '@/services/auth.service'
 import { MessageCircle, TrendingUp, UserPlus } from 'lucide-react'
 
@@ -23,11 +23,28 @@ export function AgentCustomers() {
   const [selectedLeadId, setSelectedLeadId] = useState<string | undefined>(undefined)
   const [conversations, setConversations] = useState<ConversationItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [, setTick] = useState(0)
+
+  useEffect(() => {
+    const handleChatUpdated = () => {
+      setTick((t) => t + 1)
+    }
+    window.addEventListener('bdspro_chat_updated', handleChatUpdated)
+    return () => window.removeEventListener('bdspro_chat_updated', handleChatUpdated)
+  }, [])
 
   const loadChatData = async () => {
     try {
       const list = await chatService.getConversations()
-      setConversations(list)
+      setConversations((prev) => {
+        if (
+          prev.length === list.length &&
+          prev.every((c, i) => c.id === list[i]?.id && c.lastMessageAt === list[i]?.lastMessageAt)
+        ) {
+          return prev
+        }
+        return list
+      })
     } catch {
       // Ignored
     } finally {
@@ -58,28 +75,31 @@ export function AgentCustomers() {
     setParams({ tab: 'hop-thu', conv: leadId }, { replace: true })
   }
 
-  const tabsWithBadge = TABS.map((t) =>
-    t.id === 'hop-thu'
-      ? { ...t, badge: conversations.length > 0 ? conversations.length : undefined }
-      : { ...t, badge: conversations.length > 0 ? conversations.length : undefined }
-  )
+  const unreadCount = chatReadService.getUnreadCount(conversations, currentUserId)
+
+  const tabsWithBadge = TABS.map((t) => ({
+    ...t,
+    badge: unreadCount > 0 ? unreadCount : undefined,
+  }))
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Khách hàng & Lead</h1>
-        <p className="mt-1 text-slate-500">
-          Nhận lead từ người mua quan tâm BĐS → Chat trực tiếp → Chuyển đổi giao dịch
-        </p>
+    <div className="flex flex-col h-[calc(100vh-5.5rem)] sm:h-[calc(100vh-6.25rem)] md:h-[calc(100vh-7rem)] min-h-[500px] space-y-2.5">
+      {/* Compact Header: Title on left, Tabs on right to minimize unused vertical space */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <div>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-900 leading-tight">Khách hàng & Lead</h1>
+          <p className="text-xs text-slate-500 hidden sm:block">
+            Nhắn tin trực tiếp với khách hàng & quản lý lead BĐS
+          </p>
+        </div>
+        <Tabs tabs={tabsWithBadge} active={active} onChange={handleTabChange} className="shrink-0" />
       </div>
 
-      <Tabs tabs={tabsWithBadge} active={active} onChange={handleTabChange} />
-
-      <TabPanel active={active} id="hop-thu">
+      <TabPanel active={active} id="hop-thu" className="flex-1 min-h-0 flex flex-col">
         <AgentChat embedded selectedId={selectedLeadId} />
       </TabPanel>
 
-      <TabPanel active={active} id="lead">
+      <TabPanel active={active} id="lead" className="flex-1 min-h-0 overflow-y-auto pr-1">
         {loading && conversations.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500">
             Đang tải danh sách khách hàng...

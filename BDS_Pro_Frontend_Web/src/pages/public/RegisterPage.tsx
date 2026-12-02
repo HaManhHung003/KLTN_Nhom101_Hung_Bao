@@ -13,6 +13,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import { authService } from '@/services/auth.service'
+import { BrandMark } from '@/components/common/BrandMark'
 import { useAuth } from '@/context/AuthContext'
 import { CLIENT_ROUTES } from '@/config/routes'
 
@@ -235,9 +236,12 @@ export function RegisterPage() {
       <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xl">
         {/* Header */}
         <div className="text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-600 font-extrabold text-white text-xl shadow-md">
-            BDS
-          </div>
+          <Link to={CLIENT_ROUTES.home} className="group inline-flex items-center justify-center gap-2.5">
+            <BrandMark size="xl" className="transition-transform duration-200 group-hover:scale-105" />
+            <span className="text-2xl font-extrabold tracking-tight text-slate-900">
+              BDS <span className="text-brand-600">Pro</span>
+            </span>
+          </Link>
           <h1 className="mt-4 text-2xl font-bold text-slate-900">
             {step === 1 && 'Tạo tài khoản mới'}
             {step === 2 && 'Xác thực Email OTP'}

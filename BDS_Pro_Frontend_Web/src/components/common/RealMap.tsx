@@ -32,7 +32,7 @@ export const RealMap: React.FC<RealMapProps> = ({
   center = [10.7769, 106.7009],
   zoom = 13,
   height = '400px',
-  hasPinned = false,
+  hasPinned: _hasPinned = false,
   properties = [],
   selectedPropertyId,
   onSelectProperty,
@@ -67,7 +67,21 @@ export const RealMap: React.FC<RealMapProps> = ({
 
     mapInstanceRef.current = map;
 
+    // Trigger map resize check to ensure correct layout inside tabs/containers
+    const resizeTimer = setTimeout(() => {
+      map.invalidateSize();
+    }, 150);
+
     return () => {
+      clearTimeout(resizeTimer);
+      if (pickerMarkerRef.current) {
+        pickerMarkerRef.current.remove();
+        pickerMarkerRef.current = null;
+      }
+      if (userMarkerRef.current) {
+        userMarkerRef.current.remove();
+        userMarkerRef.current = null;
+      }
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -189,32 +203,81 @@ export const RealMap: React.FC<RealMapProps> = ({
     const map = mapInstanceRef.current;
     if (!map || mode !== 'picker') return;
 
-    // Render / update pin if hasPinned is true
-    if (hasPinned) {
-      if (pickerMarkerRef.current) {
-        pickerMarkerRef.current.setLatLng(center);
-      } else {
-        const marker = L.marker(center, { draggable: true }).addTo(map);
-        pickerMarkerRef.current = marker;
+    // High-visibility pure SVG Pin Icon (Không phụ thuộc vào file ảnh PNG bên ngoài)
+    const pickerCustomIcon = L.divIcon({
+      className: 'custom-picker-pin-marker',
+      html: `
+        <div style="position: relative; display: flex; flex-direction: column; align-items: center; width: 120px; pointer-events: auto;">
+          <div style="
+            background: #0f172a;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+            border: 1px solid rgba(255,255,255,0.4);
+            margin-bottom: 2px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            user-select: none;
+          ">
+            <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #10b981; box-shadow: 0 0 6px #10b981;"></span>
+            <span>Vị trí BĐS</span>
+          </div>
+          <svg width="38" height="48" viewBox="0 0 38 48" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 4px 8px rgba(0,0,0,0.45)); cursor: grab;">
+            <path d="M19 0C8.50659 0 0 8.50659 0 19C0 30.5 19 48 19 48C19 48 38 30.5 38 19C38 8.50659 29.4934 0 19 0Z" fill="#ef4444"/>
+            <circle cx="19" cy="19" r="8.5" fill="#ffffff"/>
+            <circle cx="19" cy="19" r="4.5" fill="#ef4444"/>
+          </svg>
+        </div>
+      `,
+      iconSize: [120, 72],
+      iconAnchor: [60, 72],
+    });
 
-        marker.on('dragend', () => {
-          const latLng = marker.getLatLng();
-          if (onLocationSelect) {
-            onLocationSelect({ lat: latLng.lat, lng: latLng.lng });
-          }
-        });
+    const validCenter: [number, number] = [
+      center?.[0] || 10.7769,
+      center?.[1] || 106.7009,
+    ];
+
+    // Luôn luôn hiển thị ghim khi ở chế độ picker (kiểm tra marker còn gắn trên map không)
+    if (pickerMarkerRef.current && map.hasLayer(pickerMarkerRef.current)) {
+      pickerMarkerRef.current.setLatLng(validCenter);
+    } else {
+      if (pickerMarkerRef.current) {
+        pickerMarkerRef.current.remove();
       }
-    } else if (pickerMarkerRef.current) {
-      pickerMarkerRef.current.remove();
-      pickerMarkerRef.current = null;
+      const marker = L.marker(validCenter, {
+        icon: pickerCustomIcon,
+        draggable: true,
+        zIndexOffset: 2000,
+      }).addTo(map);
+      pickerMarkerRef.current = marker;
+
+      marker.on('dragend', () => {
+        const latLng = marker.getLatLng();
+        if (onLocationSelect) {
+          onLocationSelect({ lat: latLng.lat, lng: latLng.lng });
+        }
+      });
     }
 
-    // Always enable clicking on the map to place/move the pin (Way 2: Nhấp / Nhấn giữ ghim)
+    // Always enable clicking on the map to place/move the pin
     const handleMapClick = (e: L.LeafletMouseEvent) => {
-      if (pickerMarkerRef.current) {
+      if (pickerMarkerRef.current && map.hasLayer(pickerMarkerRef.current)) {
         pickerMarkerRef.current.setLatLng(e.latlng);
       } else {
-        const marker = L.marker(e.latlng, { draggable: true }).addTo(map);
+        if (pickerMarkerRef.current) {
+          pickerMarkerRef.current.remove();
+        }
+        const marker = L.marker(e.latlng, {
+          icon: pickerCustomIcon,
+          draggable: true,
+          zIndexOffset: 2000,
+        }).addTo(map);
         pickerMarkerRef.current = marker;
 
         marker.on('dragend', () => {
@@ -236,7 +299,7 @@ export const RealMap: React.FC<RealMapProps> = ({
     return () => {
       map.off('click', handleMapClick);
     };
-  }, [mode, center, hasPinned, onLocationSelect]);
+  }, [mode, center?.[0], center?.[1], onLocationSelect]);
 
   // Handle Mode = 'search' or 'display' (Render property markers)
   useEffect(() => {

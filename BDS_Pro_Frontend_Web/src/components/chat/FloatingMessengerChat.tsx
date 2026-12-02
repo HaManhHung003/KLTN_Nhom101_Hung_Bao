@@ -5,9 +5,13 @@ import {
   Building2,
   ExternalLink,
   MessageCircle,
+  Mic,
+  MicOff,
   RefreshCw,
   Send,
   Sparkles,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { chatService, type ChatMessageItem, type ConversationItem } from '@/services/chat.service';
@@ -16,10 +20,12 @@ import { floatingChat } from '@/services/floatingChat';
 import { formatPrice } from '@/utils/format';
 import { CLIENT_ROUTES } from '@/config/routes';
 import { AiPropertyMiniCard } from '@/components/chat/AiPropertyMiniCard';
-import { AI_QUICK_PROMPTS, type AiChatMessage } from '@/types/chat';
-import { AiChatEngine } from '@/services/aiChat.service';
+import { AiListingDraftCard } from '@/components/chat/AiListingDraftCard';
+import { AI_QUICK_PROMPTS, BROKER_AI_QUICK_PROMPTS, type AiChatMessage } from '@/types/chat';
+import { AiChatEngine, type AiHistoryMessage } from '@/services/aiChat.service';
 import { useUserLocation } from '@/context/LocationContext';
 import { useAuth } from '@/context/AuthContext';
+import { useVoiceAssistant } from '@/hooks/useVoiceAssistant';
 import type { Property } from '@/types';
 
 const INITIAL_AI_MESSAGES: AiChatMessage[] = [
@@ -43,6 +49,8 @@ export function FloatingMessengerChat() {
   const currentUser = user || authStorage.getUser();
   const isLoggedIn = !!currentUser;
   const currentUserId = currentUser?.id || '';
+  const isBroker = currentUser?.role === 'agent' || currentUser?.role === 'admin';
+  const voice = useVoiceAssistant();
 
   // Real properties for card resolution
   const [loadedProperties, setLoadedProperties] = useState<Property[]>([]);
@@ -62,8 +70,8 @@ export function FloatingMessengerChat() {
   const [aiInput, setAiInput] = useState('');
   const [aiTyping, setAiTyping] = useState(false);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const aiMessagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const aiMessagesContainerRef = useRef<HTMLDivElement>(null);
   const pollingRef = useRef<any>(null);
 
   // Khi chưa đăng nhập: Luôn ép activeTab về 'ai'
@@ -74,10 +82,14 @@ export function FloatingMessengerChat() {
   }, [isLoggedIn, state.activeTab]);
 
   const scrollToBottom = (smooth = true) => {
-    if (state.activeTab === 'broker' && messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
-    } else if (state.activeTab === 'ai' && aiMessagesEndRef.current) {
-      aiMessagesEndRef.current.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
+    if (state.activeTab === 'broker' && messagesContainerRef.current) {
+      const el = messagesContainerRef.current;
+      if (smooth) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      else el.scrollTop = el.scrollHeight;
+    } else if (state.activeTab === 'ai' && aiMessagesContainerRef.current) {
+      const el = aiMessagesContainerRef.current;
+      if (smooth) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      else el.scrollTop = el.scrollHeight;
     }
   };
 
@@ -117,9 +129,23 @@ export function FloatingMessengerChat() {
       }
 
       const msgs = await chatService.getMessages(convId);
-      setMessages(msgs);
+      let hasChanges = false;
+      setMessages((prev) => {
+        if (
+          prev.length === msgs.length &&
+          prev[prev.length - 1]?.id === msgs[msgs.length - 1]?.id &&
+          prev[0]?.id === msgs[0]?.id
+        ) {
+          return prev;
+        }
+        hasChanges = true;
+        return msgs;
+      });
+
       if (!silent) {
-        setTimeout(() => scrollToBottom(false), 60);
+        setTimeout(() => scrollToBottom(false), 30);
+      } else if (hasChanges) {
+        setTimeout(() => scrollToBottom(true), 30);
       }
     } catch {
       // Ignored
@@ -206,13 +232,29 @@ export function FloatingMessengerChat() {
 
   async function sendAiPrompt(text: string) {
     const userMsg: AiChatMessage = { id: `u-${Date.now()}`, role: 'user', content: text };
+    const historyPayload: AiHistoryMessage[] = aiMessages
+      .filter((m) => m.id !== 'ai-welcome-1' && m.content)
+      .slice(-8)
+      .map((m) => ({
+        role: m.role === 'bot' ? 'model' : 'user',
+        content: m.content || '',
+      }));
+
+    voice.clearVoiceError();
     setAiMessages((prev) => [...prev, userMsg]);
     setAiTyping(true);
 
     try {
       const lower = text.toLowerCase();
       let coords: { lat: number; lng: number } | null = userLocation;
-      if (!coords && (lower.includes('gần') || lower.includes('quanh') || lower.includes('đây') || lower.includes('tôi'))) {
+      if (
+        !coords &&
+        (lower.includes('gần tôi') ||
+          lower.includes('gần đây') ||
+          lower.includes('quanh đây') ||
+          lower.includes('quanh tôi') ||
+          lower.includes('gần nhất'))
+      ) {
         if (navigator.geolocation) {
           coords = await new Promise((resolve) => {
             navigator.geolocation.getCurrentPosition(
@@ -224,7 +266,7 @@ export function FloatingMessengerChat() {
         }
       }
 
-      const res = await AiChatEngine.generateReply(text, coords);
+      const res = await AiChatEngine.generateReply(text, coords, historyPayload);
       // Ensure properties are in state
       if (res.matchedProperties.length > 0) {
         setLoadedProperties((prev) => {
@@ -239,8 +281,12 @@ export function FloatingMessengerChat() {
         role: 'bot',
         content: res.reply,
         propertyIds: res.matchedProperties.map((p) => p.id),
+        draftProperty: res.draftProperty ?? null,
       };
       setAiMessages((prev) => [...prev, botReply]);
+      if (voice.autoSpeak) {
+        voice.speak(res.reply);
+      }
     } catch {
       const botReply: AiChatMessage = {
         id: `b-${Date.now()}`,
@@ -428,9 +474,30 @@ export function FloatingMessengerChat() {
           </div>
 
           <div className="flex items-center gap-1">
+            {state.activeTab === 'ai' && voice.isTtsSupported && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (voice.isSpeaking) voice.stopSpeaking();
+                  voice.setAutoSpeak((v) => !v);
+                }}
+                className={`rounded-lg p-1 transition cursor-pointer ${
+                  voice.autoSpeak
+                    ? 'bg-violet-100 text-violet-700'
+                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
+                }`}
+                title={voice.autoSpeak ? 'Tắt tự động đọc phản hồi AI' : 'Bật tự động đọc phản hồi AI'}
+              >
+                {voice.autoSpeak ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => floatingChat.close()}
+              onClick={() => {
+                voice.stopListening();
+                voice.stopSpeaking();
+                floatingChat.close();
+              }}
               className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
               title="Đóng chat"
             >
@@ -470,7 +537,7 @@ export function FloatingMessengerChat() {
             )}
 
             {/* Broker Messages thread */}
-            <div className="flex-1 space-y-3 overflow-y-auto p-3 bg-white">
+            <div ref={messagesContainerRef} className="flex-1 space-y-3 overflow-y-auto p-3 bg-white">
               {loading && messages.length === 0 ? (
                 <div className="py-12 text-center text-xs text-slate-400">
                   <RefreshCw className="mx-auto h-4 w-4 animate-spin text-emerald-600 mb-1" />
@@ -505,7 +572,6 @@ export function FloatingMessengerChat() {
                   );
                 })
               )}
-              <div ref={messagesEndRef} />
             </div>
 
             {/* Broker Input form */}
@@ -541,7 +607,7 @@ export function FloatingMessengerChat() {
         {state.activeTab === 'ai' && (
           <div className="flex-1 flex flex-col min-h-0">
             {/* AI Messages thread */}
-            <div className="flex-1 space-y-3.5 overflow-y-auto bg-gradient-to-b from-violet-50/30 to-white p-3">
+            <div ref={aiMessagesContainerRef} className="flex-1 space-y-3.5 overflow-y-auto bg-gradient-to-b from-violet-50/30 to-white p-3">
               {aiMessages.map((m) => (
                 <div key={m.id} className={`flex items-start gap-2.5 ${m.role === 'user' ? 'flex-row-reverse' : ''}`}>
                   {m.role === 'bot' && (
@@ -558,8 +624,24 @@ export function FloatingMessengerChat() {
                           }`}
                       >
                         {m.content}
+                        {m.role === 'bot' && voice.isTtsSupported && (
+                          <div className="mt-1 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                voice.isSpeaking ? voice.stopSpeaking() : voice.speak(m.content || '')
+                              }
+                              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-slate-400 hover:bg-violet-50 hover:text-violet-600 transition cursor-pointer"
+                              title="Nghe AI đọc"
+                            >
+                              <Volume2 className="h-3 w-3" />
+                              <span>{voice.isSpeaking ? 'Dừng' : 'Nghe'}</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
+                    {m.draftProperty && <AiListingDraftCard draft={m.draftProperty} compact />}
                     {m.propertyIds && m.propertyIds.length > 0 && (
                       <div className="flex gap-2 overflow-x-auto pb-1 pt-0.5 no-scrollbar">
                         {resolveProperties(m.propertyIds).map((p) => (
@@ -580,39 +662,96 @@ export function FloatingMessengerChat() {
                 </div>
               )}
 
-              <div ref={aiMessagesEndRef} />
             </div>
 
             {/* Quick AI Prompts */}
             <div className="flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 bg-slate-50/50 px-3 py-1.5 text-[11px] no-scrollbar shrink-0">
-              {AI_QUICK_PROMPTS.map((prompt) => (
+              {(isBroker ? BROKER_AI_QUICK_PROMPTS : AI_QUICK_PROMPTS).map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
                   onClick={() => sendAiPrompt(prompt)}
-                  className="shrink-0 rounded-full border border-violet-200 bg-white px-2.5 py-1 font-medium text-violet-700 hover:bg-violet-50 transition"
+                  className="shrink-0 rounded-full border border-violet-200 bg-white px-2.5 py-1 font-medium text-violet-700 hover:bg-violet-50 transition cursor-pointer"
                 >
+                  {prompt.startsWith('Đăng') ? '📝 ' : ''}
                   {prompt}
                 </button>
               ))}
             </div>
 
+            {/* Live Voice Listening / Error bar */}
+            {(voice.isListening || voice.voiceError) && (
+              <div
+                className={`flex items-center justify-between border-t px-3 py-1.5 text-[11px] shrink-0 ${
+                  voice.voiceError
+                    ? 'border-red-100 bg-red-50 text-red-700'
+                    : 'border-rose-100 bg-rose-50 text-rose-700'
+                }`}
+              >
+                <span className="truncate font-medium">
+                  {voice.isListening
+                    ? voice.interimTranscript
+                      ? `🎤 "${voice.interimTranscript}"`
+                      : '🎤 Đang nghe tiếng Việt...'
+                    : voice.voiceError}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    voice.stopListening();
+                    voice.clearVoiceError();
+                  }}
+                  className="ml-2 font-bold hover:underline shrink-0"
+                >
+                  Đóng
+                </button>
+              </div>
+            )}
+
             {/* AI Input Form */}
             <div className="border-t border-slate-200 bg-white p-2.5 shrink-0">
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    voice.toggleListening((spokenText) => {
+                      setAiInput('');
+                      sendAiPrompt(spokenText);
+                    })
+                  }
+                  disabled={aiTyping}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition shrink-0 cursor-pointer ${
+                    voice.isListening
+                      ? 'border-rose-300 bg-rose-500 text-white animate-pulse'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700'
+                  }`}
+                  title={
+                    voice.isSttSupported
+                      ? voice.isListening
+                        ? 'Dừng ghi âm'
+                        : 'Nói tiếng Việt với AI'
+                      : 'Trình duyệt không hỗ trợ nhận diện giọng nói'
+                  }
+                >
+                  {voice.isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
                 <input
                   type="text"
                   value={aiInput}
                   onChange={(e) => setAiInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSendAi()}
-                  placeholder="Hỏi AI về giá cả, vị trí, sổ đỏ, vay vốn..."
+                  placeholder={
+                    isBroker
+                      ? 'Hỏi AI hoặc nói "Đăng bán căn hộ..."'
+                      : 'Hỏi AI về BĐS, giá cả, sổ hồng, vay vốn...'
+                  }
                   className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-violet-500 focus:bg-white transition"
                 />
                 <button
                   type="button"
                   onClick={handleSendAi}
                   disabled={!aiInput.trim()}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-40 transition shrink-0"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-40 transition shrink-0 cursor-pointer"
                   aria-label="Gửi"
                 >
                   <Send className="h-4 w-4" />

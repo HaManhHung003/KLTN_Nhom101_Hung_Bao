@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
   Building2,
+  CheckCheck,
   ExternalLink,
+  FileText,
+  Image as ImageIcon,
   MessageCircle,
   Phone,
   RefreshCw,
@@ -11,8 +14,14 @@ import {
   Send,
   Shield,
 } from 'lucide-react';
-import { chatService, type ChatMessageItem, type ConversationItem } from '@/services/chat.service';
+import {
+  chatService,
+  chatReadService,
+  type ChatMessageItem,
+  type ConversationItem,
+} from '@/services/chat.service';
 import { authStorage } from '@/services/auth.service';
+import { uploadService } from '@/services/upload.service';
 import { formatPrice } from '@/utils/format';
 
 interface RealtimeChatBoxProps {
@@ -31,27 +40,61 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
   const [loadingConvs, setLoadingConvs] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [, setTick] = useState(0);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
   const pollingRef = useRef<any>(null);
 
+  // Sync with global chat read/unread events
+  useEffect(() => {
+    const handleUpdated = () => setTick((t) => t + 1);
+    window.addEventListener('bdspro_chat_updated', handleUpdated);
+    return () => window.removeEventListener('bdspro_chat_updated', handleUpdated);
+  }, []);
+
+  // Scroll strictly inside the message container without jumping the browser window/page
   const scrollToBottom = (smooth = true) => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    if (smooth) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    } else {
+      el.scrollTop = el.scrollHeight;
     }
+  };
+
+  const handleMessagesScroll = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    const threshold = 120;
+    isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= threshold;
   };
 
   // 1. Fetch conversations
   const fetchConversations = async (silent = false) => {
-    if (!silent) setLoadingConvs(true);
+    if (!silent && conversations.length === 0) setLoadingConvs(true);
     try {
       const list = await chatService.getConversations();
-      setConversations(list);
+      setConversations((prev) => {
+        if (
+          prev.length === list.length &&
+          prev.every((c, i) => c.id === list[i]?.id && c.lastMessageAt === list[i]?.lastMessageAt)
+        ) {
+          return prev;
+        }
+        return list;
+      });
 
       // If no active conversation yet and list has items
       if (!activeConvId && list.length > 0) {
-        setActiveConvId(initialConversationId || list[0].id);
+        const firstId = initialConversationId || list[0].id;
+        setActiveConvId(firstId);
+        const firstConv = list.find((c) => c.id === firstId);
+        chatReadService.markAsRead(firstId, currentUserId, firstConv?.lastMessageAt);
       }
     } catch {
       // Ignored
@@ -63,12 +106,30 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
   // 2. Fetch messages for active conversation
   const fetchMessages = async (convId: string, silent = false) => {
     if (!convId) return;
-    if (!silent) setLoadingMessages(true);
+    if (!silent && messages.length === 0) setLoadingMessages(true);
     try {
       const msgs = await chatService.getMessages(convId);
-      setMessages(msgs);
+      let hasChanges = false;
+      setMessages((prev) => {
+        if (
+          prev.length === msgs.length &&
+          prev[prev.length - 1]?.id === msgs[msgs.length - 1]?.id &&
+          prev[0]?.id === msgs[0]?.id
+        ) {
+          return prev;
+        }
+        hasChanges = true;
+        return msgs;
+      });
+
+      // Mark this conversation as read
+      const currentConv = conversations.find((c) => c.id === convId);
+      chatReadService.markAsRead(convId, currentUserId, currentConv?.lastMessageAt);
+
       if (!silent) {
-        setTimeout(() => scrollToBottom(false), 50);
+        setTimeout(() => scrollToBottom(false), 30);
+      } else if (hasChanges && isNearBottomRef.current) {
+        setTimeout(() => scrollToBottom(true), 30);
       }
     } catch {
       // Ignored
@@ -89,6 +150,8 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
   useEffect(() => {
     if (activeConvId) {
       fetchMessages(activeConvId);
+      const cur = conversations.find((c) => c.id === activeConvId);
+      chatReadService.markAsRead(activeConvId, currentUserId, cur?.lastMessageAt);
     }
   }, [activeConvId]);
 
@@ -109,7 +172,7 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
   // Handle send message
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!inputText.trim() || !activeConvId || sending) return;
+    if (!inputText.trim() || !activeConvId || sending || uploadingMedia) return;
 
     const textToSend = inputText.trim();
     setInputText('');
@@ -118,7 +181,8 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
     try {
       const newMsg = await chatService.sendMessage(activeConvId, textToSend);
       setMessages((prev) => [...prev, newMsg]);
-      setTimeout(() => scrollToBottom(true), 50);
+      isNearBottomRef.current = true;
+      setTimeout(() => scrollToBottom(true), 30);
 
       // Refresh conversations list to update lastMessage
       fetchConversations(true);
@@ -130,9 +194,173 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
     }
   };
 
+  // Handle media file upload (image / video / doc)
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeConvId) return;
+
+    setUploadingMedia(true);
+    try {
+      let mediaUrl = '';
+      try {
+        const res = await uploadService.uploadSingleImage(file, 'bdspro/chat');
+        mediaUrl = res.url;
+      } catch {
+        // Fallback to FileReader data URL
+        mediaUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.readAsDataURL(file);
+        });
+      }
+
+      if (mediaUrl) {
+        let content = '';
+        if (file.type.startsWith('video/')) {
+          content = `[VIDEO]:${mediaUrl}`;
+        } else if (file.type.startsWith('image/')) {
+          content = `[IMAGE]:${mediaUrl}`;
+        } else {
+          content = `[FILE]:${file.name}|${mediaUrl}`;
+        }
+
+        const newMsg = await chatService.sendMessage(activeConvId, content);
+        setMessages((prev) => [...prev, newMsg]);
+        isNearBottomRef.current = true;
+        setTimeout(() => scrollToBottom(true), 30);
+        fetchConversations(true);
+      }
+    } catch (err: any) {
+      alert('Không thể gửi tệp: ' + (err.message || 'Lỗi không xác định'));
+    } finally {
+      setUploadingMedia(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  // Handle image paste from clipboard (Ctrl+V)
+  const handlePaste = async (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.indexOf('image') !== -1) {
+        const file = items[i].getAsFile();
+        if (file && activeConvId) {
+          e.preventDefault();
+          setUploadingMedia(true);
+          try {
+            let mediaUrl = '';
+            try {
+              const res = await uploadService.uploadSingleImage(file, 'bdspro/chat');
+              mediaUrl = res.url;
+            } catch {
+              mediaUrl = await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result as string);
+                reader.readAsDataURL(file);
+              });
+            }
+            if (mediaUrl) {
+              const content = `[IMAGE]:${mediaUrl}`;
+              const newMsg = await chatService.sendMessage(activeConvId, content);
+              setMessages((prev) => [...prev, newMsg]);
+              isNearBottomRef.current = true;
+              setTimeout(() => scrollToBottom(true), 30);
+              fetchConversations(true);
+            }
+          } finally {
+            setUploadingMedia(false);
+          }
+          break;
+        }
+      }
+    }
+  };
+
   // Handle quick reply suggestions
   const handleQuickSend = (text: string) => {
     setInputText(text);
+  };
+
+  // Format last message preview in list
+  const formatLastMessagePreview = (lastMsg: string | null) => {
+    if (!lastMsg) return 'Bắt đầu cuộc trò chuyện...';
+    if (lastMsg.startsWith('[IMAGE]:') || /\.(jpeg|jpg|gif|png|webp)(\?.*)?$/i.test(lastMsg)) {
+      return '📷 [Hình ảnh]';
+    }
+    if (lastMsg.startsWith('[VIDEO]:') || /\.(mp4|mov|webm)(\?.*)?$/i.test(lastMsg)) {
+      return '🎥 [Video]';
+    }
+    if (lastMsg.startsWith('[FILE]:')) {
+      return '📎 [Tệp đính kèm]';
+    }
+    return lastMsg;
+  };
+
+  // Render message bubble content (Image / Video / File / Text)
+  const renderMessageContent = (content: string, isOwn: boolean) => {
+    if (content.startsWith('[IMAGE]:')) {
+      const url = content.replace('[IMAGE]:', '');
+      return (
+        <div className="space-y-1">
+          <img
+            src={url}
+            alt="Hình ảnh đính kèm"
+            onClick={() => window.open(url, '_blank')}
+            className="max-h-72 w-auto max-w-full rounded-xl object-cover cursor-pointer hover:opacity-95 transition shadow-xs"
+          />
+          <p className="text-[10px] text-slate-400 italic">Nhấp để xem ảnh đầy đủ</p>
+        </div>
+      );
+    }
+
+    if (content.startsWith('[VIDEO]:')) {
+      const url = content.replace('[VIDEO]:', '');
+      return (
+        <div className="max-w-xs sm:max-w-md rounded-xl overflow-hidden bg-black/10">
+          <video
+            src={url}
+            controls
+            className="w-full max-h-72 rounded-xl"
+            preload="metadata"
+          />
+        </div>
+      );
+    }
+
+    if (content.startsWith('[FILE]:')) {
+      const raw = content.replace('[FILE]:', '');
+      const [fileName, fileUrl] = raw.split('|');
+      return (
+        <a
+          href={fileUrl || '#'}
+          target="_blank"
+          rel="noreferrer"
+          className={`flex items-center gap-2 p-2.5 rounded-xl border transition ${
+            isOwn ? 'bg-white/10 border-white/20 text-white' : 'bg-slate-100 border-slate-200 text-slate-800'
+          }`}
+        >
+          <FileText className="h-5 w-5 shrink-0 text-brand-500" />
+          <span className="text-xs font-semibold underline truncate">{fileName || 'Tệp đính kèm'}</span>
+        </a>
+      );
+    }
+
+    // Check if it's a raw image URL
+    if (/\.(jpeg|jpg|gif|png|webp)(\?.*)?$/i.test(content) || (content.includes('cloudinary.com') && content.includes('/image/'))) {
+      return (
+        <div className="space-y-1">
+          <img
+            src={content}
+            alt="Hình ảnh đính kèm"
+            onClick={() => window.open(content, '_blank')}
+            className="max-h-72 w-auto max-w-full rounded-xl object-cover cursor-pointer hover:opacity-95 transition shadow-xs"
+          />
+        </div>
+      );
+    }
+
+    return <p className="whitespace-pre-wrap break-words">{content}</p>;
   };
 
   const activeConv = conversations.find((c) => c.id === activeConvId);
@@ -150,8 +378,8 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
 
   return (
     <div
-      className={`overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl ${
-        embedded ? 'h-[650px]' : 'h-[calc(100vh-8.5rem)] min-h-[550px]'
+      className={`overflow-hidden rounded-2xl md:rounded-3xl border border-slate-200 bg-white shadow-sm ${
+        embedded ? 'flex-1 h-full min-h-0' : 'h-[calc(100vh-8.5rem)] min-h-[500px]'
       } flex flex-col md:flex-row`}
     >
       {/* ── LEFT PANE: CONVERSATION LIST ── */}
@@ -167,14 +395,24 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
               <MessageCircle className="h-5 w-5 text-brand-600" />
               Tin nhắn ({conversations.length})
             </h2>
-            <button
-              type="button"
-              onClick={() => fetchConversations()}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
-              title="Làm mới danh sách"
-            >
-              <RefreshCw className={`h-4 w-4 ${loadingConvs ? 'animate-spin' : ''}`} />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => chatReadService.markAllAsRead(conversations, currentUserId)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-emerald-600 transition"
+                title="Đánh dấu tất cả đã đọc"
+              >
+                <CheckCheck className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => fetchConversations()}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+                title="Làm mới danh sách"
+              >
+                <RefreshCw className={`h-4 w-4 ${loadingConvs ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
           </div>
 
           <div className="relative">
@@ -208,12 +446,16 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
             filteredConversations.map((conv) => {
               const other = chatService.getOtherParticipant(conv, currentUserId);
               const isSelected = conv.id === activeConvId;
+              const isUnread = !isSelected && chatReadService.isUnread(conv, currentUserId);
 
               return (
                 <button
                   key={conv.id}
                   type="button"
-                  onClick={() => setActiveConvId(conv.id)}
+                  onClick={() => {
+                    setActiveConvId(conv.id);
+                    chatReadService.markAsRead(conv.id, currentUserId, conv.lastMessageAt);
+                  }}
                   className={`w-full text-left p-4 transition flex items-start gap-3 hover:bg-slate-100/80 ${
                     isSelected ? 'bg-brand-50/70 border-l-4 border-brand-600' : 'bg-white'
                   }`}
@@ -234,7 +476,11 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
                   {/* Info */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
-                      <p className="font-semibold text-slate-900 text-sm truncate flex items-center gap-1">
+                      <p
+                        className={`text-sm truncate flex items-center gap-1 ${
+                          isUnread ? 'font-bold text-slate-900' : 'font-semibold text-slate-800'
+                        }`}
+                      >
                         {other.name || 'Người dùng'}
                         {other.role === 'agent' && (
                           <span title="Môi giới xác minh" className="inline-flex">
@@ -242,14 +488,26 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
                           </span>
                         )}
                       </p>
-                      <span className="text-[11px] text-slate-400 shrink-0">
-                        {conv.lastMessageAt
-                          ? new Date(conv.lastMessageAt).toLocaleTimeString('vi-VN', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })
-                          : ''}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className={`text-[11px] ${
+                            isUnread ? 'font-bold text-rose-600' : 'text-slate-400'
+                          }`}
+                        >
+                          {conv.lastMessageAt
+                            ? new Date(conv.lastMessageAt).toLocaleTimeString('vi-VN', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })
+                            : ''}
+                        </span>
+                        {isUnread && (
+                          <span
+                            className="h-2.5 w-2.5 rounded-full bg-rose-500 shrink-0 ring-2 ring-white shadow-xs"
+                            title="Tin nhắn mới chưa đọc"
+                          />
+                        )}
+                      </div>
                     </div>
 
                     {/* Associated Property tag if any */}
@@ -261,8 +519,12 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
                     )}
 
                     {/* Last message preview */}
-                    <p className="mt-1 text-xs text-slate-500 truncate">
-                      {conv.lastMessage || 'Bắt đầu cuộc trò chuyện...'}
+                    <p
+                      className={`mt-1 text-xs truncate ${
+                        isUnread ? 'font-bold text-slate-900' : 'text-slate-500'
+                      }`}
+                    >
+                      {formatLastMessagePreview(conv.lastMessage)}
                     </p>
                   </div>
                 </button>
@@ -365,7 +627,11 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
           )}
 
           {/* Messages Scroll Area */}
-          <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
+          <div
+            ref={messagesContainerRef}
+            onScroll={handleMessagesScroll}
+            className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4"
+          >
             {loadingMessages ? (
               <div className="py-12 text-center text-xs text-slate-400">
                 <RefreshCw className="mx-auto h-5 w-5 animate-spin text-brand-600 mb-2" />
@@ -406,7 +672,7 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
                             : 'bg-white text-slate-900 border border-slate-200/80 rounded-bl-xs'
                         }`}
                       >
-                        <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                        {renderMessageContent(msg.content, isOwn)}
                       </div>
                       <p
                         className={`text-[10px] text-slate-400 px-1 ${
@@ -423,7 +689,6 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
                 );
               })
             )}
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Quick suggestions pills */}
@@ -452,22 +717,47 @@ export function RealtimeChatBox({ initialConversationId, embedded = false }: Rea
             </button>
           </div>
 
-          {/* Input & Send Form */}
+          {/* Input & Send Form with Image / Video / Attachment support */}
           <form
             onSubmit={handleSendMessage}
             className="p-3 md:p-4 bg-white border-t border-slate-200 flex items-center gap-2"
           >
             <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileSelect}
+              accept="image/*,video/*"
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingMedia || sending}
+              className="inline-flex items-center justify-center h-11 w-11 rounded-2xl border border-slate-200 text-slate-500 hover:text-brand-600 hover:bg-brand-50 hover:border-brand-200 disabled:opacity-50 transition shrink-0 cursor-pointer shadow-xs"
+              title="Gửi hình ảnh hoặc video"
+            >
+              {uploadingMedia ? (
+                <RefreshCw className="h-5 w-5 animate-spin text-brand-600" />
+              ) : (
+                <ImageIcon className="h-5 w-5" />
+              )}
+            </button>
+
+            <input
               type="text"
-              placeholder="Nhập tin nhắn..."
+              placeholder={uploadingMedia ? "Đang tải ảnh/video lên..." : "Nhập tin nhắn (hoặc dán ảnh Ctrl+V)..."}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
+              onPaste={handlePaste}
+              disabled={uploadingMedia}
               className="flex-1 rounded-2xl border border-slate-200 bg-slate-50/50 px-4 py-3 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100 transition"
             />
+
             <button
               type="submit"
-              disabled={!inputText.trim() || sending}
-              className="inline-flex items-center justify-center h-11 w-11 rounded-2xl bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition shrink-0"
+              disabled={!inputText.trim() || sending || uploadingMedia}
+              className="inline-flex items-center justify-center h-11 w-11 rounded-2xl bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition shrink-0 cursor-pointer"
               title="Gửi tin nhắn (Enter)"
             >
               {sending ? <RefreshCw className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}

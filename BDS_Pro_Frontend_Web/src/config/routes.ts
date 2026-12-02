@@ -47,4 +47,5 @@ export const ADMIN_ROUTES = {
   operations: '/admin/van-hanh',
   logs: '/admin/logs',
   settings: '/admin/settings',
+  profile: '/admin/profile',
 } as const

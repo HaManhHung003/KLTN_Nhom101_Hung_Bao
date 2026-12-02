@@ -15,7 +15,7 @@ export function AiAssistantWidget({ defaultOpen = false }: AiAssistantWidgetProp
   const [messages, setMessages] = useState<AiChatMessage[]>(seedSession)
   const [input, setInput] = useState('')
   const [isTyping, setIsTyping] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const messagesContainerRef = useRef<HTMLDivElement>(null)
 
   const latestBotMessage = [...messages].reverse().find((m) => m.role === 'bot')
 
@@ -56,8 +56,9 @@ export function AiAssistantWidget({ defaultOpen = false }: AiAssistantWidgetProp
   }
 
   useEffect(() => {
-    if (expanded && messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' })
+    if (expanded && messagesContainerRef.current) {
+      const el = messagesContainerRef.current
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
     }
   }, [messages, expanded, isTyping])
 
@@ -100,7 +101,7 @@ export function AiAssistantWidget({ defaultOpen = false }: AiAssistantWidgetProp
         </div>
 
         {/* Message history */}
-        <div className="flex-1 space-y-3.5 overflow-y-auto bg-gradient-to-b from-violet-50/30 to-white p-3.5">
+        <div ref={messagesContainerRef} className="flex-1 space-y-3.5 overflow-y-auto bg-gradient-to-b from-violet-50/30 to-white p-3.5">
           {messages.map((m) => (
             <div key={m.id} className={`flex items-start gap-2.5 ${m.role === 'user' ? 'flex-row-reverse' : ''}`}>
               {m.role === 'bot' && (
@@ -140,7 +141,6 @@ export function AiAssistantWidget({ defaultOpen = false }: AiAssistantWidgetProp
             </div>
           )}
 
-          <div ref={messagesEndRef} />
         </div>
 
         {/* Quick prompt pills */}

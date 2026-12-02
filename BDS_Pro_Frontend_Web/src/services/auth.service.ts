@@ -88,9 +88,11 @@ export const authService = {
   },
 
   async getProfile(): Promise<User> {
-    const user = await api.get<any, User>('/auth/me');
-    localStorage.setItem('user', JSON.stringify(user));
-    return user;
+    const user = await api.get<any, User>('/users/me');
+    const current = this.getCurrentUser();
+    const merged = { ...current, ...user };
+    localStorage.setItem('user', JSON.stringify(merged));
+    return merged;
   },
 
   logout() {

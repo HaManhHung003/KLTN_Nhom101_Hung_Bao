@@ -20,13 +20,14 @@ function MainApp() {
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const [properties, setProperties] = useState<Property[]>([]);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
-  const [favorites, setFavorites] = useState<string[]>(['p1', 'p2']);
+  const [favorites, setFavorites] = useState<string[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   // Khi đăng xuất (user trở thành null), tự động out ra màn hình Đăng nhập ngay lập tức
   useEffect(() => {
     if (!user) {
       setIsGuest(false);
+      setFavorites([]);
     }
   }, [user]);
 
@@ -34,10 +35,10 @@ function MainApp() {
     setRefreshing(true);
     const [propsData, favsData] = await Promise.all([
       propertyService.getProperties(),
-      propertyService.getFavorites(),
+      user ? propertyService.getFavorites() : Promise.resolve([]),
     ]);
     setProperties(propsData);
-    if (favsData && favsData.length > 0) {
+    if (Array.isArray(favsData)) {
       setFavorites(favsData);
     }
     setRefreshing(false);
@@ -45,7 +46,7 @@ function MainApp() {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [user?.id]);
 
   const handleToggleFavorite = async (id: string) => {
     setFavorites((prev) =>
@@ -92,6 +93,7 @@ function MainApp() {
                 onRefresh={loadData}
                 refreshing={refreshing}
                 onOpenProfile={() => setActiveTab('profile')}
+                onPropertyCreated={() => loadData()}
               />
             )}
 
@@ -126,6 +128,7 @@ function MainApp() {
               <ProfileScreen
                 onNavigateToDeals={() => setActiveTab('deals')}
                 onNavigateToFavorites={() => setActiveTab('favorites')}
+                onPropertyCreated={() => loadData()}
               />
             )}
 
