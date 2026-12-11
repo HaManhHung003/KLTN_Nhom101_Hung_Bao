@@ -1,0 +1,54 @@
+name: CI - Build & Verify
+
+on:
+  push:
+    branches: [main, ManhHung, VanBao]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-build:
+    name: Build Backend (NestJS)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: BDS_Pro_Backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: BDS_Pro_Backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build NestJS application
+        run: npm run build
+
+  frontend-web-build:
+    name: Build Frontend Web (React + Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: BDS_Pro_Frontend_Web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: BDS_Pro_Frontend_Web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Vite SPA
+        run: npm run build
