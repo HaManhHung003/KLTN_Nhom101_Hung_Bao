@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Post, HttpCode } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthUser, CurrentUser, Public } from '@/common/decorators';
 import { AuthService } from './auth.service';
 import {
@@ -23,6 +24,7 @@ export class AuthController {
    * Mã OTP có hiệu lực 5 phút.
    */
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('send-otp')
   @HttpCode(200)
   @ApiOperation({ summary: 'Gửi mã OTP xác thực email trước khi đăng ký' })
@@ -50,6 +52,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
   @Post('login')
   @HttpCode(200)
   @ApiOperation({ summary: 'Đăng nhập bằng email + mật khẩu' })
@@ -66,6 +69,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('forgot-password')
   @HttpCode(200)
   @ApiOperation({ summary: 'Yêu cầu đặt lại mật khẩu' })
