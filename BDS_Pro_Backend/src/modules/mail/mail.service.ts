@@ -9,7 +9,7 @@ export class MailService {
 
   constructor(private readonly config: ConfigService) {
     const mailHost = this.config.get<string>('mail.host');
-    const mailPort = this.config.get<number>('mail.port');
+    const mailPort = this.config.get<number>('mail.port') || 587;
     const mailUser = this.config.get<string>('mail.user');
     const rawPass = this.config.get<string>('mail.password') || '';
     const mailPass = rawPass.replace(/\s+/g, ''); // Loại bỏ khoảng trắng định dạng của Google App Password
@@ -18,11 +18,15 @@ export class MailService {
       host: mailHost,
       port: mailPort,
       secure: mailPort === 465, // true cho port 465, false cho 587
+      family: 4, // Ép dùng IPv4 để tránh lỗi ENETUNREACH IPv6 trên Render
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
       auth: {
         user: mailUser,
         pass: mailPass,
       },
-    });
+    } as any);
   }
 
   /**

@@ -1,5 +1,9 @@
 import 'reflect-metadata';
+import * as dns from 'dns';
 import { ValidationPipe, VersioningType, Logger } from '@nestjs/common';
+
+// Ưu tiên IPv4 trên các container cloud (như Render) không có outbound IPv6
+dns.setDefaultResultOrder('ipv4first');
 import { ConfigService } from '@nestjs/config';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
