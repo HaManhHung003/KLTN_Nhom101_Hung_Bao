@@ -225,7 +225,7 @@ export function ClientSearchPage() {
   }
 
   return (
-    <div className="-mx-4 -mt-4 flex min-h-[calc(100vh-8rem)] flex-col sm:-mx-6 md:-mt-8 md:min-h-[calc(100vh-4rem)]">
+    <div className="-mx-4 -mt-4 flex min-h-[calc(100vh-8rem)] flex-col sm:-mx-6 md:min-h-[calc(100vh-4rem)]">
       <SearchFilterBar
         filters={filters}
         onChange={patchFilters}

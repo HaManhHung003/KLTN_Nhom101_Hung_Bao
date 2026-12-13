@@ -149,12 +149,27 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
         note: `${note} (CMND/CCCD: ${buyerIdCard})`,
       });
 
-      setDepositResult(res);
+      const normalizedResult: DepositResponse = {
+        success: true,
+        message: res?.message || 'Đặt cọc giữ chỗ thành công qua tài khoản ký quỹ sàn BDS Pro',
+        receiptId: res?.receiptId || res?.transaction?.receiptId || `REC_${Date.now()}`,
+        transaction: res?.transaction || null,
+        deal: res?.deal || null,
+        property: res?.property || {
+          id: property.id,
+          title: property.title,
+          price: property.price,
+          address: property.address,
+          image: property.images?.[0] || (property as any).media?.[0]?.url || null,
+        },
+      };
+
+      setDepositResult(normalizedResult);
       setStep(3);
-      if (onSuccess) onSuccess(res);
+      if (onSuccess) onSuccess(normalizedResult);
     } catch (err: any) {
       console.error('Lỗi khi đặt cọc:', err);
-      alert(err.response?.data?.message || 'Có lỗi xảy ra khi tạo giao dịch đặt cọc. Vui lòng thử lại!');
+      alert(err?.response?.data?.message || err?.message || 'Có lỗi xảy ra khi tạo giao dịch đặt cọc. Vui lòng thử lại!');
     } finally {
       setIsSubmitting(false);
     }
@@ -217,17 +232,17 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden rounded-3xl bg-white shadow-2xl border border-slate-100">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="relative w-full max-w-2xl max-h-[96vh] flex flex-col overflow-hidden rounded-3xl bg-white shadow-2xl border border-slate-100">
         {/* Top Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-emerald-600 to-teal-700 px-6 py-4 text-white">
+        <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-emerald-600 to-teal-700 px-5 py-3 text-white shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-md">
-              <ShieldCheck className="h-6 w-6 text-white" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 backdrop-blur-md">
+              <ShieldCheck className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold">Đặt cọc an toàn &amp; Ký quỹ Escrow</h2>
-              <p className="text-xs text-emerald-100">
+              <h2 className="text-sm sm:text-base font-bold">Đặt cọc an toàn &amp; Ký quỹ Escrow</h2>
+              <p className="text-[11px] text-emerald-100">
                 {step === 1 && 'Bước 1/3: Thỏa thuận & Chọn mức tiền cọc'}
                 {step === 2 && 'Bước 2/3: Chọn cổng thanh toán & Quét mã'}
                 {step === 3 && 'Bước 3/3: Biên lai xác nhận ký quỹ thành công'}
@@ -243,27 +258,27 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
           </button>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           {/* ──────── STEP 1: CHỌN MỨC TIỀN CỌC & THÔNG TIN ──────── */}
           {step === 1 && (
-            <div className="space-y-5">
+            <div className="space-y-3.5">
               {/* Property Card Summary */}
-              <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+              <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-2.5">
                 <img
                   src={property.images?.[0] || 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800'}
                   alt={property.title}
-                  className="h-20 w-24 rounded-xl object-cover shrink-0 shadow-xs"
+                  className="h-16 w-20 rounded-xl object-cover shrink-0 shadow-xs"
                 />
                 <div className="min-w-0 flex-1">
-                  <span className="inline-block rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                  <span className="inline-block rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                     {isRent ? 'Căn hộ cho thuê' : 'Bất động sản mua bán'}
                   </span>
-                  <h4 className="text-sm font-bold text-slate-900 truncate mt-1">{property.title}</h4>
-                  <p className="text-xs text-slate-500 truncate mt-0.5">
+                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate mt-0.5">{property.title}</h4>
+                  <p className="text-[11px] text-slate-500 truncate">
                     📍 {property.address}, {property.district}, {property.city}
                   </p>
-                  <p className="text-sm font-extrabold text-emerald-700 mt-1">
+                  <p className="text-xs sm:text-sm font-extrabold text-emerald-700 mt-0.5">
                     Giá niêm yết: {formatPrice(property.price, property.transactionType)}
                   </p>
                 </div>
@@ -271,10 +286,10 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
 
               {/* Deposit Presets */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                   1. Chọn số tiền đặt cọc giữ chỗ
                 </label>
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-3 gap-2">
                   {(isRent ? [5_000_000, 10_000_000, 15_000_000] : [50_000_000, 100_000_000, 200_000_000]).map(
                     (amt) => (
                       <button
@@ -284,14 +299,14 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                           setDepositAmount(amt);
                           setCustomAmountStr('');
                         }}
-                        className={`rounded-2xl border p-3 text-center transition cursor-pointer ${
+                        className={`rounded-xl border p-2 text-center transition cursor-pointer ${
                           depositAmount === amt && !customAmountStr
                             ? 'border-emerald-600 bg-emerald-50/80 text-emerald-900 ring-2 ring-emerald-500/30 font-bold'
                             : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold'
                         }`}
                       >
-                        <p className="text-sm">{(amt / 1_000_000).toLocaleString('vi-VN')} triệu</p>
-                        <p className="text-[10px] text-slate-500 mt-0.5">
+                        <p className="text-xs sm:text-sm">{(amt / 1_000_000).toLocaleString('vi-VN')} triệu</p>
+                        <p className="text-[10px] text-slate-500">
                           {isRent ? `${amt / 5_000_000} tháng cọc` : 'Cọc mua nhà'}
                         </p>
                       </button>
@@ -300,7 +315,7 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                 </div>
 
                 {/* Custom Amount input */}
-                <div className="mt-3">
+                <div className="mt-2">
                   <input
                     type="number"
                     value={customAmountStr}
@@ -310,17 +325,17 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                       const n = parseInt(e.target.value, 10);
                       if (!isNaN(n) && n > 0) setDepositAmount(n);
                     }}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
                   />
                 </div>
               </div>
 
               {/* Buyer Contact Information */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                   2. Thông tin pháp lý người đặt cọc
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
                     <span className="text-[11px] font-semibold text-slate-500">Họ và tên</span>
                     <input
@@ -328,7 +343,7 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                       value={buyerName}
                       onChange={(e) => setBuyerName(e.target.value)}
                       placeholder="Nguyễn Văn A"
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500 focus:bg-white"
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500 focus:bg-white"
                     />
                   </div>
                   <div>
@@ -338,7 +353,7 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                       value={buyerPhone}
                       onChange={(e) => setBuyerPhone(e.target.value)}
                       placeholder="0901234567"
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500 focus:bg-white"
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500 focus:bg-white"
                     />
                   </div>
                   <div>
@@ -348,7 +363,7 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                       value={buyerIdCard}
                       onChange={(e) => setBuyerIdCard(e.target.value)}
                       placeholder="079201008899"
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500 focus:bg-white"
+                      className="mt-0.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500 focus:bg-white"
                     />
                   </div>
                 </div>
@@ -358,32 +373,30 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
               <div>
                 <span className="text-[11px] font-semibold text-slate-500">Thỏa thuận / Ghi chú đặt cọc</span>
                 <textarea
-                  rows={2}
+                  rows={1}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white"
+                  className="mt-0.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white"
                 />
               </div>
 
               {/* Escrow Guarantee Box */}
-              <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs sm:text-sm">
-                  <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0" />
+              <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-3 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-emerald-800 font-bold text-xs">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
                   <span>Cơ chế bảo vệ tiền cọc trung gian (BDS Pro Escrow)</span>
                 </div>
-                <p className="text-xs text-emerald-700 leading-relaxed">
-                  Tiền cọc của bạn được lưu trữ an toàn trong tài khoản ký quỹ của Sàn. Số tiền này chỉ được giải ngân cho
-                  Môi giới/Chủ nhà khi hai bên đã gặp mặt công chứng hoặc ký kết hợp đồng chính thức. Bạn được quyền khiếu
-                  nại hoàn cọc 100% nếu căn hộ có sai lệch thực tế.
+                <p className="text-[11px] text-emerald-700 leading-snug">
+                  Tiền cọc được lưu trữ an toàn trong tài khoản ký quỹ của Sàn và chỉ giải ngân khi hai bên ký hợp đồng chính thức.
                 </p>
-                <label className="flex items-center gap-2 pt-1 cursor-pointer">
+                <label className="flex items-center gap-2 pt-0.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={agreeTerms}
                     onChange={(e) => setAgreeTerms(e.target.checked)}
-                    className="h-4 w-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
+                    className="h-3.5 w-3.5 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500"
                   />
-                  <span className="text-xs font-semibold text-slate-800">
+                  <span className="text-[11px] font-semibold text-slate-800">
                     Tôi đã đọc và đồng ý với điều khoản ký quỹ đặt cọc an toàn
                   </span>
                 </label>
@@ -394,7 +407,7 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                 type="button"
                 onClick={() => setStep(2)}
                 disabled={!agreeTerms || depositAmount <= 0}
-                className="w-full rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-50"
+                className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-50"
               >
                 Tiến hành thanh toán ({depositAmount.toLocaleString('vi-VN')} đ) →
               </button>
@@ -403,121 +416,121 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
 
           {/* ──────── STEP 2: CHỌN CỔNG THANH TOÁN & QUÉT MÃ ──────── */}
           {step === 2 && (
-            <div className="space-y-5">
-              {/* Method Switcher */}
+            <div className="space-y-3">
+              {/* Method Switcher (1 gọn hàng) */}
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('bank')}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-2xl border p-3 transition cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 transition cursor-pointer ${
                     paymentMethod === 'bank'
                       ? 'border-emerald-600 bg-emerald-50/80 text-emerald-800 ring-2 ring-emerald-500/20 font-bold'
                       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                   }`}
                 >
-                  <QrCode className="h-5 w-5 text-emerald-600" />
-                  <span className="text-xs">Chuyển khoản VietQR</span>
+                  <QrCode className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span className="text-xs whitespace-nowrap">VietQR</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('vnpay')}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-2xl border p-3 transition cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 transition cursor-pointer ${
                     paymentMethod === 'vnpay'
                       ? 'border-sky-600 bg-sky-50 text-sky-800 ring-2 ring-sky-500/20 font-bold'
                       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                   }`}
                 >
-                  <CreditCard className="h-5 w-5 text-sky-600" />
-                  <span className="text-xs">Cổng VNPay</span>
+                  <CreditCard className="h-4 w-4 text-sky-600 shrink-0" />
+                  <span className="text-xs whitespace-nowrap">VNPay</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('momo')}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-2xl border p-3 transition cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 transition cursor-pointer ${
                     paymentMethod === 'momo'
                       ? 'border-pink-600 bg-pink-50 text-pink-800 ring-2 ring-pink-500/20 font-bold'
                       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                   }`}
                 >
-                  <Smartphone className="h-5 w-5 text-pink-600" />
-                  <span className="text-xs">Ví MoMo</span>
+                  <Smartphone className="h-4 w-4 text-pink-600 shrink-0" />
+                  <span className="text-xs whitespace-nowrap">Ví MoMo</span>
                 </button>
               </div>
 
               {/* PAYMENT VIEW: VIETQR */}
               {paymentMethod === 'bank' && (
-                <div className="rounded-3xl border border-slate-200/90 bg-slate-50/70 p-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
+                <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                     {/* QR Code Column */}
-                    <div className="flex flex-col items-center justify-center rounded-2xl bg-white p-4 shadow-sm border border-slate-100">
+                    <div className="flex flex-col items-center justify-center rounded-xl bg-white p-3 shadow-xs border border-slate-100">
                       <img
                         src={vietQrUrl}
                         alt="Mã VietQR đặt cọc BDS Pro"
-                        className="h-52 w-52 object-contain rounded-xl"
+                        className="h-40 w-40 object-contain rounded-lg"
                       />
-                      <p className="mt-2 text-center text-[11px] font-semibold text-slate-500">
-                        Mở App Ngân hàng bất kỳ để quét mã thanh toán tức thì
+                      <p className="mt-1.5 text-center text-[11px] font-medium text-slate-500">
+                        Quét mã bằng App Ngân hàng bất kỳ
                       </p>
                     </div>
 
                     {/* Bank Info Details Column */}
-                    <div className="space-y-3 text-xs">
-                      <div className="rounded-xl bg-white p-3 border border-slate-100">
+                    <div className="space-y-2 text-xs">
+                      <div className="rounded-xl bg-white px-3 py-2 border border-slate-100">
                         <span className="text-[10px] uppercase font-bold text-slate-400">Ngân hàng thụ hưởng</span>
-                        <p className="font-bold text-slate-800 mt-0.5">{ESCROW_BANK.bankName}</p>
+                        <p className="font-bold text-slate-800 text-xs">{ESCROW_BANK.bankName}</p>
                       </div>
 
-                      <div className="rounded-xl bg-white p-3 border border-slate-100 flex items-center justify-between">
+                      <div className="rounded-xl bg-white px-3 py-2 border border-slate-100 flex items-center justify-between">
                         <div>
                           <span className="text-[10px] uppercase font-bold text-slate-400">Số tài khoản Ký quỹ</span>
-                          <p className="font-mono text-base font-extrabold text-emerald-700 mt-0.5">
+                          <p className="font-mono text-sm font-extrabold text-emerald-700">
                             {ESCROW_BANK.accountNumber}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleCopy(ESCROW_BANK.accountNumber, 'acc')}
-                          className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 transition cursor-pointer"
+                          className="rounded-lg bg-slate-100 p-1.5 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 transition cursor-pointer"
                           title="Sao chép STK"
                         >
-                          <Copy className="h-4 w-4" />
+                          <Copy className="h-3.5 w-3.5" />
                         </button>
                       </div>
 
-                      <div className="rounded-xl bg-white p-3 border border-slate-100 flex items-center justify-between">
+                      <div className="rounded-xl bg-white px-3 py-2 border border-slate-100 flex items-center justify-between">
                         <div>
                           <span className="text-[10px] uppercase font-bold text-slate-400">Số tiền đặt cọc</span>
-                          <p className="text-base font-extrabold text-slate-900 mt-0.5">
+                          <p className="text-sm font-extrabold text-slate-900">
                             {depositAmount.toLocaleString('vi-VN')} VNĐ
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleCopy(depositAmount.toString(), 'amt')}
-                          className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 transition cursor-pointer"
+                          className="rounded-lg bg-slate-100 p-1.5 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 transition cursor-pointer"
                           title="Sao chép số tiền"
                         >
-                          <Copy className="h-4 w-4" />
+                          <Copy className="h-3.5 w-3.5" />
                         </button>
                       </div>
 
-                      <div className="rounded-xl bg-white p-3 border border-slate-100 flex items-center justify-between">
+                      <div className="rounded-xl bg-white px-3 py-2 border border-slate-100 flex items-center justify-between">
                         <div>
                           <span className="text-[10px] uppercase font-bold text-slate-400">Nội dung chuyển khoản</span>
-                          <p className="font-mono font-bold text-indigo-700 mt-0.5">{ESCROW_BANK.transferContent}</p>
+                          <p className="font-mono font-bold text-indigo-700">{ESCROW_BANK.transferContent}</p>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleCopy(ESCROW_BANK.transferContent, 'content')}
-                          className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 transition cursor-pointer"
+                          className="rounded-lg bg-slate-100 p-1.5 text-slate-600 hover:bg-emerald-100 hover:text-emerald-700 transition cursor-pointer"
                           title="Sao chép nội dung"
                         >
-                          <Copy className="h-4 w-4" />
+                          <Copy className="h-3.5 w-3.5" />
                         </button>
                       </div>
 
                       {copiedField && (
-                        <p className="text-center text-[11px] font-bold text-emerald-600">✓ Đã sao chép vào bộ nhớ tạm!</p>
+                        <p className="text-center text-[11px] font-bold text-emerald-600">✓ Đã sao chép!</p>
                       )}
                     </div>
                   </div>
@@ -526,109 +539,88 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
 
               {/* PAYMENT VIEW: MOMO PAY */}
               {paymentMethod === 'momo' && (
-                <div className="rounded-3xl border border-pink-200/90 bg-gradient-to-b from-pink-50/80 to-white p-5 shadow-xs">
-                  <div className="mb-4 flex items-center justify-between border-b border-pink-100 pb-3">
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#a50064] text-white font-black text-xs shadow-xs">
-                        momo
-                      </div>
-                      <div>
-                        <h4 className="text-sm font-extrabold text-[#a50064]">Cổng thanh toán Ví MoMo</h4>
-                        <p className="text-[10px] text-slate-500">Chuyển tiền MoMo P2P ký quỹ tức thì 24/7</p>
-                      </div>
-                    </div>
-                    <span className="rounded-full bg-pink-100 px-2.5 py-0.5 text-[11px] font-bold text-[#a50064] border border-pink-200">
-                      ✓ Đã xác thực
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
+                <div className="rounded-2xl border border-pink-200/90 bg-gradient-to-b from-pink-50/80 to-white p-3.5 shadow-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                     {/* QR Code Column */}
-                    <div className="flex flex-col items-center justify-center rounded-2xl bg-white p-4 shadow-sm border border-pink-100">
+                    <div className="flex flex-col items-center justify-center rounded-xl bg-white p-3 shadow-xs border border-pink-100">
                       <div className="relative">
                         <img
                           src={momoQrUrl}
                           alt="Mã MoMo QR đặt cọc BDS Pro"
-                          className="h-52 w-52 object-contain rounded-xl"
+                          className="h-40 w-40 object-contain rounded-lg"
                         />
                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                          <div className="h-9 w-9 rounded-xl bg-white shadow-md p-1 flex items-center justify-center border border-pink-100">
-                            <span className="text-[10px] font-black text-[#a50064]">momo</span>
+                          <div className="h-8 w-8 rounded-lg bg-white shadow-md p-1 flex items-center justify-center border border-pink-100">
+                            <span className="text-[9px] font-black text-[#a50064]">momo</span>
                           </div>
                         </div>
                       </div>
-                      <p className="mt-2 text-center text-[11px] font-semibold text-slate-500">
-                        Mở App MoMo quét mã QR để chuyển tiền cọc tự động
+                      <p className="mt-1.5 text-center text-[11px] font-medium text-slate-500">
+                        Mở App MoMo quét mã QR thanh toán
                       </p>
                     </div>
 
                     {/* MoMo Info Details Column */}
-                    <div className="space-y-2.5 text-xs">
-                      <div className="rounded-xl bg-white p-3 border border-pink-100/80 flex items-center justify-between">
+                    <div className="space-y-2 text-xs">
+                      <div className="rounded-xl bg-white px-3 py-2 border border-pink-100/80 flex items-center justify-between">
                         <div>
-                          <span className="text-[10px] uppercase font-bold text-slate-400">Số điện thoại Ví MoMo</span>
-                          <p className="font-mono text-base font-extrabold text-[#a50064] mt-0.5">
+                          <span className="text-[10px] uppercase font-bold text-slate-400">SĐT Ví MoMo ({MOMO_WALLET.accountName})</span>
+                          <p className="font-mono text-sm font-extrabold text-[#a50064]">
                             {MOMO_WALLET.phone}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleCopy(MOMO_WALLET.phone, 'momo_phone')}
-                          className="rounded-lg bg-pink-50 p-2 text-[#a50064] hover:bg-pink-100 transition cursor-pointer"
+                          className="rounded-lg bg-pink-50 p-1.5 text-[#a50064] hover:bg-pink-100 transition cursor-pointer"
                           title="Sao chép SĐT MoMo"
                         >
-                          <Copy className="h-4 w-4" />
+                          <Copy className="h-3.5 w-3.5" />
                         </button>
                       </div>
 
-                      <div className="rounded-xl bg-white p-3 border border-pink-100/80">
-                        <span className="text-[10px] uppercase font-bold text-slate-400">Tên chủ ví nhận cọc</span>
-                        <p className="font-bold text-slate-800 mt-0.5">{MOMO_WALLET.accountName}</p>
-                      </div>
-
-                      <div className="rounded-xl bg-white p-3 border border-pink-100/80 flex items-center justify-between">
+                      <div className="rounded-xl bg-white px-3 py-2 border border-pink-100/80 flex items-center justify-between">
                         <div>
                           <span className="text-[10px] uppercase font-bold text-slate-400">Số tiền đặt cọc</span>
-                          <p className="text-base font-extrabold text-slate-900 mt-0.5">
+                          <p className="text-sm font-extrabold text-slate-900">
                             {depositAmount.toLocaleString('vi-VN')} VNĐ
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleCopy(depositAmount.toString(), 'momo_amt')}
-                          className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-pink-100 hover:text-[#a50064] transition cursor-pointer"
+                          className="rounded-lg bg-slate-100 p-1.5 text-slate-600 hover:bg-pink-100 hover:text-[#a50064] transition cursor-pointer"
                           title="Sao chép số tiền"
                         >
-                          <Copy className="h-4 w-4" />
+                          <Copy className="h-3.5 w-3.5" />
                         </button>
                       </div>
 
-                      <div className="rounded-xl bg-white p-3 border border-pink-100/80 flex items-center justify-between">
+                      <div className="rounded-xl bg-white px-3 py-2 border border-pink-100/80 flex items-center justify-between">
                         <div>
                           <span className="text-[10px] uppercase font-bold text-slate-400">Lời nhắn chuyển tiền</span>
-                          <p className="font-mono font-bold text-[#a50064] mt-0.5">{MOMO_WALLET.transferContent}</p>
+                          <p className="font-mono font-bold text-[#a50064]">{MOMO_WALLET.transferContent}</p>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleCopy(MOMO_WALLET.transferContent, 'momo_msg')}
-                          className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-pink-100 hover:text-[#a50064] transition cursor-pointer"
+                          className="rounded-lg bg-slate-100 p-1.5 text-slate-600 hover:bg-pink-100 hover:text-[#a50064] transition cursor-pointer"
                           title="Sao chép lời nhắn"
                         >
-                          <Copy className="h-4 w-4" />
+                          <Copy className="h-3.5 w-3.5" />
                         </button>
                       </div>
 
-                      {/* Direct Deep Link on Mobile */}
                       <a
                         href={momoDeepLink}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-pink-100 py-2.5 text-xs font-bold text-[#a50064] hover:bg-pink-200 transition"
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-pink-100 py-2 text-xs font-bold text-[#a50064] hover:bg-pink-200 transition"
                       >
-                        <Smartphone className="h-4 w-4" />
+                        <Smartphone className="h-3.5 w-3.5" />
                         <span>Mở trực tiếp trên App MoMo</span>
                       </a>
 
                       {copiedField && (
-                        <p className="text-center text-[11px] font-bold text-[#a50064]">✓ Đã sao chép vào bộ nhớ tạm!</p>
+                        <p className="text-center text-[11px] font-bold text-[#a50064]">✓ Đã sao chép!</p>
                       )}
                     </div>
                   </div>
@@ -637,19 +629,19 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
 
               {/* PAYMENT VIEW: VNPAY SANDBOX */}
               {paymentMethod === 'vnpay' && (
-                <div className="rounded-3xl border border-sky-200/90 bg-gradient-to-b from-sky-50/80 to-white p-6 text-center space-y-4">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-600 text-white shadow-md">
-                    <CreditCard className="h-8 w-8" />
+                <div className="rounded-2xl border border-sky-200/90 bg-gradient-to-b from-sky-50/80 to-white p-5 text-center space-y-3">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-600 text-white shadow-md">
+                    <CreditCard className="h-6 w-6" />
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-slate-900 text-base">Cổng thanh toán điện tử VNPay</h4>
+                    <h4 className="font-extrabold text-slate-900 text-sm">Cổng thanh toán điện tử VNPay</h4>
                     <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
                       Hỗ trợ thẻ ATM nội địa (Vietcombank, BIDV, Agribank, Vietinbank...) và thẻ quốc tế Visa / MasterCard.
                     </p>
                   </div>
-                  <div className="rounded-2xl bg-white p-4 border border-sky-100 max-w-sm mx-auto">
+                  <div className="rounded-xl bg-white p-3 border border-sky-100 max-w-sm mx-auto">
                     <span className="text-xs text-slate-500">Số tiền đặt cọc giữ chỗ:</span>
-                    <p className="text-xl font-black text-sky-700 mt-0.5">
+                    <p className="text-lg font-black text-sky-700 mt-0.5">
                       {depositAmount.toLocaleString('vi-VN')} VNĐ
                     </p>
                   </div>
@@ -657,21 +649,21 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
               )}
 
               {/* Realtime Auto-Detection Notice (SePay Webhook) */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl bg-emerald-50/90 border border-emerald-200/90 p-3.5 text-xs text-emerald-900 shadow-xs">
-                <div className="flex items-center gap-2.5">
-                  <span className="relative flex h-3 w-3">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200/90 px-3.5 py-2.5 text-xs text-emerald-900">
+                <div className="flex items-center gap-2">
+                  <span className="relative flex h-2.5 w-2.5 shrink-0">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                   </span>
                   <div>
-                    <p className="font-bold text-emerald-950 flex items-center gap-1.5">
-                      <span>Lắng nghe biến động số dư tự động (SePay Webhook)</span>
-                      <span className="rounded-md bg-emerald-200/70 px-1.5 py-0.5 text-[10px] font-black text-emerald-800">
+                    <p className="font-bold text-emerald-950 flex items-center gap-1.5 text-xs">
+                      <span>SePay Webhook tự động</span>
+                      <span className="rounded bg-emerald-200/70 px-1.5 py-0.5 text-[9px] font-black text-emerald-800">
                         24/7 LIVE
                       </span>
                     </p>
-                    <p className="text-[11px] text-emerald-700 mt-0.5">
-                      Sau khi chuyển khoản 1-3 giây, hệ thống sẽ tự động chuyển sang trang Biên lai mà không cần bấm nút.
+                    <p className="text-[11px] text-emerald-700">
+                      Tự động chuyển sang Biên lai sau 1–3 giây khi nhận giao dịch.
                     </p>
                   </div>
                 </div>
@@ -694,12 +686,12 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
               </div>
 
               {/* Navigation Buttons */}
-              <div className="flex gap-3 pt-2">
+              <div className="flex gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setStep(1)}
                   disabled={isSubmitting}
-                  className="rounded-2xl border border-slate-200 px-5 py-3 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
                 >
                   ← Quay lại
                 </button>
@@ -707,7 +699,7 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                   type="button"
                   onClick={handleConfirmPayment}
                   disabled={isSubmitting}
-                  className={`flex-1 inline-flex items-center justify-center gap-2 rounded-2xl py-3.5 text-xs sm:text-sm font-bold text-white shadow-lg transition cursor-pointer disabled:opacity-50 ${
+                  className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs sm:text-sm font-bold text-white shadow-md transition cursor-pointer disabled:opacity-50 ${
                     paymentMethod === 'momo'
                       ? 'bg-gradient-to-r from-[#a50064] to-[#d82d8b] shadow-pink-600/20 hover:opacity-95'
                       : paymentMethod === 'vnpay'
@@ -738,25 +730,28 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
           )}
 
           {/* ──────── STEP 3: BIÊN LAI XÁC NHẬN KÝ QUỸ THÀNH CÔNG ──────── */}
-          {step === 3 && depositResult && (
-            <div className="space-y-6 text-center py-2 animate-in zoom-in-95 duration-200">
+          {step === 3 && (
+            <div className="space-y-4 text-center py-1 animate-in zoom-in-95 duration-200">
               {/* Green Stamp Icon */}
-              <div className="relative mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-emerald-100 text-emerald-600 shadow-inner">
-                <ShieldCheck className="h-10 w-10" />
-                <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-white text-xs font-bold ring-2 ring-white">
+              <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 shadow-inner">
+                <ShieldCheck className="h-8 w-8" />
+                <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white text-[10px] font-bold ring-2 ring-white">
                   ✓
                 </span>
               </div>
 
               <div>
-                <h3 className="text-xl font-extrabold text-slate-900">Ký quỹ đặt cọc thành công!</h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Mã biên lai giao dịch: <strong className="font-mono text-emerald-700">#{depositResult.receiptId}</strong>
+                <h3 className="text-lg font-extrabold text-slate-900">Ký quỹ đặt cọc thành công!</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Mã biên lai giao dịch:{' '}
+                  <strong className="font-mono text-emerald-700">
+                    #{depositResult?.receiptId || `REC_${Date.now()}`}
+                  </strong>
                 </p>
               </div>
 
               {/* Summary Details Ticket */}
-              <div className="rounded-3xl border border-dashed border-emerald-300 bg-emerald-50/50 p-5 text-left text-xs space-y-2.5">
+              <div className="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/50 p-4 text-left text-xs space-y-2">
                 <div className="flex justify-between items-center border-b border-emerald-100 pb-2">
                   <span className="text-slate-500">Căn hộ đặt cọc:</span>
                   <span className="font-bold text-slate-900 truncate max-w-[280px]">{property.title}</span>
@@ -764,7 +759,7 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                 <div className="flex justify-between items-center border-b border-emerald-100 pb-2">
                   <span className="text-slate-500">Người đặt cọc:</span>
                   <span className="font-bold text-slate-900">
-                    {buyerName} ({buyerPhone})
+                    {buyerName || user?.name || 'Khách hàng'} ({buyerPhone || user?.phone || '—'})
                   </span>
                 </div>
                 <div className="flex justify-between items-center border-b border-emerald-100 pb-2">
@@ -782,11 +777,11 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
               </div>
 
               {/* Action Buttons: Print PDF & Navigate */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={handlePrintReceipt}
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-2.5 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
                 >
                   <Printer className="h-4 w-4 text-emerald-600" />
                   <span>In biên lai / Hợp đồng cọc</span>
@@ -797,7 +792,7 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                     onClose();
                     navigate(CLIENT_ROUTES.deals);
                   }}
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 text-xs sm:text-sm font-bold text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 transition cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 transition cursor-pointer"
                 >
                   <ExternalLink className="h-4 w-4" />
                   <span>Xem trong Giao dịch của tôi</span>

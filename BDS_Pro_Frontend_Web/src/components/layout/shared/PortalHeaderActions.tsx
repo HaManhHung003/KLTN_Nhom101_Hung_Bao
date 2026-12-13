@@ -16,7 +16,7 @@ import { useAuth } from '@/context/AuthContext';
 import { ADMIN_ROUTES, BROKER_ROUTES, CLIENT_ROUTES } from '@/config/routes';
 import { HeaderChatDropdown } from '@/components/chat/HeaderChatDropdown';
 
-export function PortalHeaderActions() {
+export function PortalHeaderActions({ hideRoleBadge = false }: { hideRoleBadge?: boolean } = {}) {
   const { user, actorRole } = useAuth();
   const [openNotif, setOpenNotif] = useState(false);
   const [openProfileMenu, setOpenProfileMenu] = useState(false);
@@ -73,10 +73,10 @@ export function PortalHeaderActions() {
   return (
     <div className="flex shrink-0 items-center gap-1 sm:gap-3">
       {/* Target Portal Link */}
-      {actorRole !== 'guest' && (
+      {!hideRoleBadge && actorRole !== 'guest' && (
         <Link
           to={portalRouteMap[actorRole] || CLIENT_ROUTES.home}
-          className="hidden md:inline-flex items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition"
+          className="hidden md:inline-flex items-center gap-1 whitespace-nowrap rounded-xl bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition"
         >
           <span>{roleLabelMap[actorRole]}</span>
         </Link>

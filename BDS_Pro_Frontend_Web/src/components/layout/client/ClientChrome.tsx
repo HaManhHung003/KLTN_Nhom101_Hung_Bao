@@ -38,7 +38,7 @@ export function ClientHeader() {
         />
 
         {/* Navigation links with active highlighting */}
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav className="hidden items-center gap-1 lg:flex shrink-0">
           {HEADER_NAV.map((item) => {
             const isActive =
               item.path === CLIENT_ROUTES.home
@@ -49,7 +49,7 @@ export function ClientHeader() {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`rounded-xl px-3.5 py-2 text-sm font-medium transition ${
+                className={`whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium transition ${
                   isActive
                     ? 'bg-brand-50 text-brand-700 font-semibold shadow-xs'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -62,38 +62,38 @@ export function ClientHeader() {
         </nav>
 
         {/* Role Quick Switcher & Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {user?.role === 'agent' && (
             <Link
               to={BROKER_ROUTES.dashboard}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
+              className="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition"
             >
-              <Building2 className="h-3.5 w-3.5" />
-              <span>Vào Kênh Môi giới</span>
+              <Building2 className="h-3.5 w-3.5 shrink-0" />
+              <span>Kênh Môi giới</span>
             </Link>
           )}
 
           {user?.role === 'admin' && (
             <Link
               to={ADMIN_ROUTES.dashboard}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-100 border border-purple-200 transition"
+              className="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-100 border border-purple-200 transition"
             >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Vào Trang Quản trị</span>
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              <span>Trang Quản trị</span>
             </Link>
           )}
 
           {(user?.role === 'agent' || user?.role === 'admin') && (
             <Link
               to={BROKER_ROUTES.newProperty}
-              className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 shadow-xs transition"
+              className="hidden md:inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-brand-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 shadow-xs transition"
             >
-              <PlusCircle className="h-3.5 w-3.5 text-brand-600" />
+              <PlusCircle className="h-3.5 w-3.5 shrink-0 text-brand-600" />
               <span>Đăng tin BĐS</span>
             </Link>
           )}
 
-          <PortalHeaderActions />
+          <PortalHeaderActions hideRoleBadge={user?.role === 'agent' || user?.role === 'admin'} />
         </div>
       </div>
     </header>
