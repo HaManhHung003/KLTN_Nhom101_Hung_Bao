@@ -83,9 +83,9 @@ export function ClientHeader() {
             </Link>
           )}
 
-          {(!user || user.role === 'buyer') && (
+          {(user?.role === 'agent' || user?.role === 'admin') && (
             <Link
-              to={user ? BROKER_ROUTES.properties : '/login'}
+              to={BROKER_ROUTES.newProperty}
               className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50 shadow-xs transition"
             >
               <PlusCircle className="h-3.5 w-3.5 text-brand-600" />

