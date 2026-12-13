@@ -46,5 +46,8 @@ export default () => ({
     user: process.env.MAIL_USER ?? '',
     password: process.env.MAIL_PASSWORD ?? '',
     from: process.env.MAIL_FROM ?? 'BDS Pro <noreply@bdspro.vn>',
+    brevoApiKey: process.env.BREVO_API_KEY ?? '',
+    webhookUrl: process.env.MAIL_WEBHOOK_URL ?? '',
+    webhookSecret: process.env.MAIL_WEBHOOK_SECRET ?? '',
   },
 });
