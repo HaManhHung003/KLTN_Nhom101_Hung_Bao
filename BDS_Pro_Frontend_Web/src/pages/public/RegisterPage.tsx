@@ -11,6 +11,8 @@ import {
   RefreshCw,
   AlertCircle,
   Loader2,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 import { authService } from '@/services/auth.service'
 import { BrandMark } from '@/components/common/BrandMark'
@@ -27,6 +29,9 @@ export function RegisterPage() {
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   // OTP State
   const [step, setStep] = useState<1 | 2 | 3>(1) // 1: Fill Form, 2: Enter OTP, 3: Success
@@ -104,6 +109,14 @@ export function RegisterPage() {
     }
     if (!/[^a-zA-Z0-9]/.test(password)) {
       setError('Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt (!@#$%^&*...).')
+      return
+    }
+    if (!confirmPassword) {
+      setError('Vui lòng nhập lại mật khẩu để xác nhận.')
+      return
+    }
+    if (password !== confirmPassword) {
+      setError('Mật khẩu nhập lại không khớp với mật khẩu đã nhập.')
       return
     }
 
@@ -332,12 +345,20 @@ export function RegisterPage() {
                 <div className="relative mt-1">
                   <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Ví dụ: Matkhau@123 (8-16 ký tự)"
-                    className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-600"
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
                 {/* Password Criteria Checklist */}
                 <div className="mt-2 space-y-1.5 rounded-xl bg-slate-50 p-2.5 text-[11px] text-slate-500 border border-slate-100">
@@ -360,6 +381,41 @@ export function RegisterPage() {
                     </span>
                   </div>
                 </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700">Nhập lại mật khẩu *</label>
+                <div className="relative mt-1">
+                  <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Nhập lại mật khẩu để xác nhận"
+                    className={`w-full rounded-xl border py-2.5 pl-10 pr-10 text-sm outline-none focus:ring-2 ${
+                      confirmPassword && password !== confirmPassword
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
+                        : 'border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-slate-600"
+                    aria-label={showConfirmPassword ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
+                  >
+                    {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {confirmPassword && (
+                  <p
+                    className={`mt-1.5 text-[11px] font-semibold ${
+                      password === confirmPassword ? 'text-emerald-600' : 'text-red-600'
+                    }`}
+                  >
+                    {password === confirmPassword ? '✓ Mật khẩu xác nhận đã khớp' : '✕ Mật khẩu nhập lại chưa khớp'}
+                  </p>
+                )}
               </div>
 
 
