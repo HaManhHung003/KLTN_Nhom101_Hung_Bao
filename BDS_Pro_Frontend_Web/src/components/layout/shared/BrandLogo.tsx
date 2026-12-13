@@ -34,7 +34,7 @@ export function BrandLogo({
   }
 
   return (
-    <Link to={to} className="group flex min-w-0 items-center gap-2.5">
+    <Link to={to} className="group flex shrink-0 items-center gap-2.5">
       <BrandMark
         size={size}
         title={title}

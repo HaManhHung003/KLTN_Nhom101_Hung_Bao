@@ -100,56 +100,56 @@ export interface LiveTransaction {
 export const transactionService = {
   /** Đặt cọc giữ chỗ qua tài khoản ký quỹ sàn BDS Pro (Escrow) */
   async createDeposit(payload: DepositPayload): Promise<DepositResponse> {
-    const res = await api.post('/transactions/deposit', payload);
-    return res.data;
+    const res: any = await api.post('/transactions/deposit', payload);
+    return res?.data ?? res;
   },
 
   /** Khởi tạo thông tin & mã QR đặt cọc qua Ví MoMo */
   async createMomoPayment(payload: DepositPayload) {
-    const res = await api.post('/transactions/momo/create', payload);
-    return res.data;
+    const res: any = await api.post('/transactions/momo/create', payload);
+    return res?.data ?? res;
   },
 
   /** Lấy danh sách thương vụ của người dùng hiện tại */
   async getMyDeals(params?: { status?: string; page?: number; limit?: number }) {
-    const res = await api.get('/transactions/deals', { params });
-    return res.data;
+    const res: any = await api.get('/transactions/deals', { params });
+    return res?.data ?? res;
   },
 
   /** Cập nhật trạng thái thương vụ (đặt cọc -> đang xử lý -> hoàn tất) */
   async updateDealStatus(id: string, dealStatus: DealStatus) {
-    const res = await api.patch(`/transactions/deals/${id}/status`, { dealStatus });
-    return res.data;
+    const res: any = await api.patch(`/transactions/deals/${id}/status`, { dealStatus });
+    return res?.data ?? res;
   },
 
   /** Lấy lịch sử giao dịch thanh toán / đặt cọc của tôi */
   async getMyPayments(): Promise<LiveTransaction[]> {
-    const res = await api.get('/transactions/payments');
-    return res.data;
+    const res: any = await api.get('/transactions/payments');
+    return Array.isArray(res) ? res : res?.data || [];
   },
 
   /** Admin: Lấy toàn bộ giao dịch đặt cọc & thanh toán trên sàn */
   async getAdminPayments(): Promise<LiveTransaction[]> {
-    const res = await api.get('/transactions/admin/all');
-    return res.data;
+    const res: any = await api.get('/transactions/admin/all');
+    return Array.isArray(res) ? res : res?.data || [];
   },
 
   /** Admin: Xử lý ký quỹ Escrow (giải ngân cho môi giới hoặc hoàn cọc cho khách) */
   async handleEscrowAction(id: string, action: 'payout' | 'refund', reason?: string) {
-    const res = await api.patch(`/transactions/admin/${id}/escrow-action`, { action, reason });
-    return res.data;
+    const res: any = await api.patch(`/transactions/admin/${id}/escrow-action`, { action, reason });
+    return res?.data ?? res;
   },
 
   /** Kiểm tra trạng thái thanh toán tự động qua SePay Webhook (Polling) */
   async checkPaymentStatus(propertyId: string) {
-    const res = await api.get(`/transactions/status/${propertyId}`);
-    return res.data;
+    const res: any = await api.get(`/transactions/status/${propertyId}`);
+    return res?.data ?? res;
   },
 
   /** Giả lập nhận tiền SePay IPN thành công (Dành cho Test / Demo KLTN) */
   async simulateSepayPayment(propertyId: string, amount?: number) {
-    const res = await api.post('/transactions/sepay/simulate', { propertyId, amount });
-    return res.data;
+    const res: any = await api.post('/transactions/sepay/simulate', { propertyId, amount });
+    return res?.data ?? res;
   },
 };
 

@@ -170,9 +170,9 @@ export function SearchFilterBar({
   const hasAdvancedFilters = filters.beds !== 'Bất kỳ' || filters.baths !== 'Bất kỳ' || (filters.sortBy && filters.sortBy !== 'newest');
 
   return (
-    <div className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 shadow-xs backdrop-blur-xl transition-all">
+    <div className="sticky top-14 sm:top-16 z-40 border-b border-slate-200/80 bg-white/95 shadow-xs backdrop-blur-xl transition-all">
       {/* ── ROW 1: PRIMARY SEARCH & FILTERS BAR ── */}
-      <div className="flex flex-wrap items-center gap-2.5 px-4 py-2.5 sm:px-6">
+      <div className="flex flex-wrap items-center gap-2.5 px-4 pt-3.5 pb-3 sm:px-6">
         {/* 1. Mua / Thuê Segmented Pill Switcher */}
         <div className="flex shrink-0 items-center rounded-2xl bg-slate-100/90 p-1 ring-1 ring-slate-900/5 shadow-inner">
           <button
