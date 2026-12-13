@@ -97,6 +97,85 @@ export class MailService {
 
     this.logger.log(`🔑 [MÃ OTP XÁC THỰC] Gửi tới ${to}: >>> ${otp} <<<`);
 
+    // Ưu tiên 1: Gửi qua Google Apps Script Web App (HTTPS 443 - không bị Render Free chặn SMTP)
+    const webhookUrl = (this.config.get<string>('mail.webhookUrl') || '').trim();
+    if (webhookUrl) {
+      try {
+        const webhookSecret = (this.config.get<string>('mail.webhookSecret') || '').trim();
+        const resp = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          redirect: 'follow',
+          body: JSON.stringify({
+            secret: webhookSecret,
+            to,
+            subject: `[BDS Pro] Mã xác thực OTP: ${otp}`,
+            html,
+          }),
+        });
+
+        const text = await resp.text();
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}: ${text.slice(0, 200)}`);
+        }
+        let parsed: any = null;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          // Trường hợp script trả text thuần
+        }
+        if (parsed && parsed.ok === false) {
+          throw new Error(parsed.error || 'Apps Script báo lỗi');
+        }
+
+        this.logger.log(`✅ Đã gửi email OTP thành công qua Mail Webhook (HTTPS) tới ${to}`);
+        return;
+      } catch (err: any) {
+        this.logger.warn(
+          `⚠️ Không thể gửi qua Mail Webhook (${err?.message}). Thử dự phòng...`,
+        );
+      }
+    }
+
+    const brevoApiKey = (this.config.get<string>('mail.brevoApiKey') || '').trim();
+    if (brevoApiKey) {
+      try {
+        const senderMatch = from.match(/^(.*?)\s*<([^>]+)>$/);
+        const senderName = senderMatch?.[1]?.trim() || 'BDS Pro';
+        const senderEmail =
+          senderMatch?.[2]?.trim() ||
+          this.config.get<string>('mail.user') ||
+          'noreply@bdspro.vn';
+
+        const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            'accept': 'application/json',
+            'api-key': brevoApiKey,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            sender: { name: senderName, email: senderEmail },
+            to: [{ email: to, name: name || to }],
+            subject: `[BDS Pro] Mã xác thực OTP: ${otp}`,
+            htmlContent: html,
+          }),
+        });
+
+        if (!resp.ok) {
+          const errText = await resp.text();
+          throw new Error(`HTTP ${resp.status}: ${errText}`);
+        }
+
+        this.logger.log(`✅ Đã gửi email OTP thành công qua Brevo API tới ${to}`);
+        return;
+      } catch (err: any) {
+        this.logger.warn(
+          `⚠️ Không thể gửi qua Brevo API (${err?.message}). Thử dự phòng qua SMTP...`,
+        );
+      }
+    }
+
     try {
       await this.transporter.sendMail({
         from,
