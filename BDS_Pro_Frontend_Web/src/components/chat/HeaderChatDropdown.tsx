@@ -190,7 +190,15 @@ export function HeaderChatDropdown() {
 
                       {/* Last Message */}
                       <p className="text-xs text-slate-500 truncate mt-0.5">
-                        {conv.lastMessage || 'Bắt đầu cuộc trò chuyện...'}
+                        {!conv.lastMessage
+                          ? 'Bắt đầu cuộc trò chuyện...'
+                          : conv.lastMessage.startsWith('[IMAGE]:')
+                          ? '📷 [Hình ảnh]'
+                          : conv.lastMessage.startsWith('[VIDEO]:')
+                          ? '🎥 [Video]'
+                          : conv.lastMessage.startsWith('[FILE]:')
+                          ? '📎 [Tệp đính kèm]'
+                          : conv.lastMessage}
                       </p>
                     </div>
                   </button>

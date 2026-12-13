@@ -12,29 +12,66 @@ export class AppointmentsService {
     private readonly repo: Repository<Appointment>,
   ) {}
 
+  private formatAppointment(app: Appointment) {
+    const rawDate: any = app.date;
+    const dateStr =
+      rawDate instanceof Date
+        ? rawDate.toISOString().split('T')[0]
+        : typeof rawDate === 'string'
+        ? rawDate.split('T')[0]
+        : String(rawDate || '');
+
+    const media = (app.property as any)?.media ?? [];
+    const sortedMedia = Array.isArray(media)
+      ? [...media].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+      : [];
+
+    return {
+      ...app,
+      date: dateStr,
+      propertyTitle: app.property?.title || 'Bất động sản',
+      propertyImage:
+        sortedMedia[0]?.url ||
+        'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800',
+      buyerName: app.buyer?.name || 'Khách hàng',
+      buyerPhone: app.buyer?.phone || undefined,
+      buyerEmail: app.buyer?.email || undefined,
+      agentName: app.agent?.name || 'Môi giới BĐS',
+      agentPhone: app.agent?.phone || undefined,
+    };
+  }
+
   async create(buyerId: string, dto: CreateAppointmentDto) {
     const appointment = this.repo.create({
       ...dto,
       buyerId,
     });
-    return this.repo.save(appointment);
+    const saved = await this.repo.save(appointment);
+    const full = await this.repo.findOne({
+      where: { id: saved.id },
+      relations: ['property', 'property.media', 'buyer', 'agent'],
+    });
+    return this.formatAppointment(full || saved);
   }
 
   async findByUser(userId: string) {
-    return this.repo
+    const rows = await this.repo
       .createQueryBuilder('app')
       .leftJoinAndSelect('app.property', 'property')
+      .leftJoinAndSelect('property.media', 'media')
       .leftJoinAndSelect('app.buyer', 'buyer')
       .leftJoinAndSelect('app.agent', 'agent')
       .where('(app.buyerId = :userId OR app.agentId = :userId)', { userId })
       .orderBy('app.createdAt', 'DESC')
       .getMany();
+    return rows.map((r) => this.formatAppointment(r));
   }
 
   async findMyAppointments(userId: string, dto: QueryAppointmentDto) {
     const qb = this.repo
       .createQueryBuilder('app')
       .leftJoinAndSelect('app.property', 'property')
+      .leftJoinAndSelect('property.media', 'media')
       .leftJoinAndSelect('app.buyer', 'buyer')
       .leftJoinAndSelect('app.agent', 'agent')
       .where('(app.buyerId = :userId OR app.agentId = :userId)', { userId });
@@ -48,13 +85,17 @@ export class AppointmentsService {
       .take(dto.limit);
 
     const [items, total] = await qb.getManyAndCount();
-    return paginate(items, total, dto);
+    return paginate(
+      items.map((r) => this.formatAppointment(r)),
+      total,
+      dto,
+    );
   }
 
   async findOne(id: string, userId: string) {
     const appointment = await this.repo.findOne({
       where: { id },
-      relations: ['property', 'buyer', 'agent'],
+      relations: ['property', 'property.media', 'buyer', 'agent'],
     });
 
     if (!appointment) throw new NotFoundException('Không tìm thấy lịch hẹn');
@@ -68,6 +109,7 @@ export class AppointmentsService {
   async updateStatus(id: string, userId: string, dto: UpdateAppointmentStatusDto) {
     const appointment = await this.findOne(id, userId);
     appointment.status = dto.status;
-    return this.repo.save(appointment);
+    const saved = await this.repo.save(appointment);
+    return this.formatAppointment(saved);
   }
 }

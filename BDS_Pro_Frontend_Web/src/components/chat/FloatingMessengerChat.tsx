@@ -4,6 +4,7 @@ import {
   Bot,
   Building2,
   ExternalLink,
+  FileText,
   MessageCircle,
   Mic,
   MicOff,
@@ -204,6 +205,55 @@ export function FloatingMessengerChat() {
   const otherName = other?.name || 'Môi giới BĐS';
   const otherAvatar =
     other?.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(otherName)}`;
+
+  const renderBrokerMessageContent = (content: string, isMine: boolean) => {
+    if (content.startsWith('[IMAGE]:')) {
+      const url = content.replace('[IMAGE]:', '').trim();
+      return (
+        <div className="space-y-1">
+          <img
+            src={url}
+            alt="Hình ảnh đính kèm"
+            onClick={() => window.open(url, '_blank')}
+            className="max-h-56 w-auto max-w-full rounded-xl object-cover cursor-pointer hover:opacity-95 transition"
+          />
+          <span className={`block text-[10px] italic ${isMine ? 'text-emerald-100' : 'text-slate-400'}`}>
+            Nhấp để xem ảnh đầy đủ
+          </span>
+        </div>
+      );
+    }
+    if (content.startsWith('[VIDEO]:')) {
+      const url = content.replace('[VIDEO]:', '').trim();
+      return (
+        <video
+          src={url}
+          controls
+          className="max-h-56 w-full rounded-xl bg-black"
+        />
+      );
+    }
+    if (content.startsWith('[FILE]:')) {
+      const raw = content.replace('[FILE]:', '').trim();
+      const [fileName, fileUrl] = raw.split('|');
+      return (
+        <a
+          href={fileUrl || '#'}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`flex items-center gap-2 rounded-lg p-1.5 transition ${
+            isMine
+              ? 'bg-emerald-700/60 text-white hover:bg-emerald-700'
+              : 'bg-white text-slate-800 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <FileText className="h-4 w-4 shrink-0" />
+          <span className="truncate font-medium underline">{fileName || 'Tệp đính kèm'}</span>
+        </a>
+      );
+    }
+    return <span className="whitespace-pre-wrap break-words">{content}</span>;
+  };
 
   // Handle send message to Broker
   const handleSendMessage = async (textToSend?: string) => {
@@ -563,7 +613,7 @@ export function FloatingMessengerChat() {
                           : 'rounded-bl-xs bg-slate-100 text-slate-900'
                           }`}
                       >
-                        {m.content}
+                        {renderBrokerMessageContent(m.content, isMine)}
                       </div>
                       <span className="text-[9px] text-slate-400 mt-1 px-1">
                         {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
