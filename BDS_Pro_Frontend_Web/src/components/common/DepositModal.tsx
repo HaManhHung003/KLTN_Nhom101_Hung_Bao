@@ -51,6 +51,7 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
   const [isPaymentVerified, setIsPaymentVerified] = useState<boolean>(false);
+  const [isAlreadyDeposited, setIsAlreadyDeposited] = useState<boolean>(property.status === 'sold');
   const [secondsLeft, setSecondsLeft] = useState<number>(PAYMENT_TIMEOUT_SECONDS);
   const [isExpired, setIsExpired] = useState<boolean>(false);
   const [sessionNonce, setSessionNonce] = useState<number>(0);
@@ -81,6 +82,22 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
   const momoDeepLink = `momo://?action=transfer&phone=0332536815&amount=${depositAmount}&note=${encodeURIComponent(
     MOMO_WALLET.transferContent,
   )}`;
+
+  // Kiểm tra BĐS đã có khách hàng khác đặt cọc hay chưa ngay khi mở modal
+  useEffect(() => {
+    let mounted = true;
+    transactionService
+      .checkPaymentStatus(property.id)
+      .then((res) => {
+        if (mounted && (res?.alreadyDeposited || property.status === 'sold')) {
+          setIsAlreadyDeposited(true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, [property.id, property.status]);
 
   const formatCountdown = (totalSeconds: number) => {
     const mins = Math.floor(totalSeconds / 60);
@@ -453,14 +470,33 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                 </label>
               </div>
 
+              {/* Already Deposited Warning */}
+              {isAlreadyDeposited && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Bất động sản này đã có khách đặt cọc thành công!</p>
+                    <p className="text-[11px] text-rose-700 mt-0.5">
+                      Hệ thống tự động khóa đặt cọc để tránh trùng lặp giao dịch. Vui lòng chọn bất động sản khác.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Action Button */}
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                disabled={!agreeTerms || depositAmount <= 0}
-                className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-50"
+                disabled={isAlreadyDeposited || !agreeTerms || depositAmount <= 0}
+                className={`w-full rounded-xl py-2.5 text-sm font-bold text-white transition ${
+                  isAlreadyDeposited
+                    ? 'bg-slate-300 text-slate-500 cursor-not-allowed shadow-none'
+                    : 'bg-gradient-to-r from-emerald-600 to-teal-600 shadow-md shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer'
+                } disabled:opacity-70`}
               >
-                Tiến hành thanh toán ({depositAmount.toLocaleString('vi-VN')} đ) →
+                {isAlreadyDeposited
+                  ? 'Bất động sản đã được đặt cọc — Không thể tiếp tục'
+                  : `Tiến hành thanh toán (${depositAmount.toLocaleString('vi-VN')} đ) →`}
               </button>
             </div>
           )}

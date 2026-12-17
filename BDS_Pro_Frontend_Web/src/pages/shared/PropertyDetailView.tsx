@@ -7,6 +7,7 @@ import {
   Eye,
   Heart,
   Loader2,
+  Lock,
   MapPin,
   MessageCircle,
   Phone,
@@ -19,6 +20,7 @@ import { DepositModal } from '@/components/common/DepositModal'
 import { RealMap } from '@/components/common/RealMap'
 import { useAuth } from '@/context/AuthContext'
 import { propertyService } from '@/services/property.service'
+import { transactionService } from '@/services/transaction.service'
 import {
   formatPrice,
   legalLabels,
@@ -41,15 +43,20 @@ export function PropertyDetailView({ role, basePath }: PropertyDetailViewProps) 
   const [loading, setLoading] = useState(true)
   const [moderating, setModerating] = useState(false)
   const [showDeposit, setShowDeposit] = useState(false)
+  const [isDeposited, setIsDeposited] = useState(false)
   const [activeImage, setActiveImage] = useState(0)
 
   useEffect(() => {
     if (!id) return
     setLoading(true)
-    propertyService
-      .getDetail(id)
-      .then((data) => {
+    setIsDeposited(false)
+    Promise.all([
+      propertyService.getDetail(id),
+      transactionService.checkPaymentStatus(id).catch(() => ({ alreadyDeposited: false })),
+    ])
+      .then(([data, depositStatus]) => {
         setProperty(data)
+        setIsDeposited(Boolean(depositStatus?.alreadyDeposited || data.status === 'sold'))
         setActiveImage(0)
       })
       .catch(() => setProperty(null))
@@ -201,8 +208,25 @@ export function PropertyDetailView({ role, basePath }: PropertyDetailViewProps) 
                 <Link to={appointmentsPath} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 font-semibold text-white hover:bg-brand-700">
                   <Calendar className="h-4 w-4" /> Đặt lịch xem
                 </Link>
-                <button type="button" onClick={() => setShowDeposit(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-brand-600 py-3 font-semibold text-brand-600 hover:bg-brand-50">
-                  <Shield className="h-4 w-4" /> Đặt cọc online
+                <button
+                  type="button"
+                  disabled={isDeposited}
+                  onClick={() => !isDeposited && setShowDeposit(true)}
+                  className={`flex w-full items-center justify-center gap-2 rounded-xl border-2 py-3 font-semibold transition ${
+                    isDeposited
+                      ? 'border-amber-200 bg-amber-50 text-amber-800 cursor-not-allowed'
+                      : 'border-brand-600 text-brand-600 hover:bg-brand-50 cursor-pointer'
+                  }`}
+                >
+                  {isDeposited ? (
+                    <>
+                      <Lock className="h-4 w-4" /> Đã có khách đặt cọc
+                    </>
+                  ) : (
+                    <>
+                      <Shield className="h-4 w-4" /> Đặt cọc online
+                    </>
+                  )}
                 </button>
                 <div className="flex gap-2">
                   <Link to={chatPath} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 py-2.5 text-sm font-medium hover:bg-slate-50">
@@ -302,7 +326,13 @@ export function PropertyDetailView({ role, basePath }: PropertyDetailViewProps) 
         </div>
       </div>
 
-      {showDeposit && <DepositModal property={property} onClose={() => setShowDeposit(false)} />}
+      {showDeposit && (
+        <DepositModal
+          property={property}
+          onClose={() => setShowDeposit(false)}
+          onSuccess={() => setIsDeposited(true)}
+        />
+      )}
     </>
   )
 }
