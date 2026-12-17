@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, ConflictException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Appointment } from './entities/appointment.entity';
@@ -63,19 +63,50 @@ export class AppointmentsService {
     };
   }
 
+  private parseTimeToMinutes(hhmm: string): number | null {
+    const match = /^(\d{2}):(\d{2})$/.exec(String(hhmm || '').trim());
+    if (!match) return null;
+    const h = Number(match[1]);
+    const m = Number(match[2]);
+    if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return h * 60 + m;
+  }
+
   async create(buyerId: string, dto: CreateAppointmentDto) {
     const normalizedDate = String(dto.date).split('T')[0];
-    const conflict = await this.repo.findOne({
+    const selectedMinutes = this.parseTimeToMinutes(dto.time);
+    if (selectedMinutes === null) {
+      throw new BadRequestException('Định dạng giờ không hợp lệ (HH:mm)');
+    }
+    if (selectedMinutes < 8 * 60 || selectedMinutes > 18 * 60) {
+      throw new BadRequestException('Chỉ hỗ trợ đặt lịch xem nhà trong khung giờ từ 08:00 đến 18:00');
+    }
+
+    // So sánh theo giờ Việt Nam (UTC+7) để tránh lệch múi giờ UTC trên Render
+    const nowVn = new Date(Date.now() + 7 * 60 * 60 * 1000);
+    const todayVn = nowVn.toISOString().split('T')[0];
+    const nowMinutesVn = nowVn.getUTCHours() * 60 + nowVn.getUTCMinutes();
+
+    if (normalizedDate < todayVn || (normalizedDate === todayVn && selectedMinutes <= nowMinutesVn)) {
+      throw new BadRequestException('Không thể đặt lịch vào thời gian trong quá khứ');
+    }
+
+    const existingSameDay = await this.repo.find({
       where: {
         agentId: dto.agentId,
         date: normalizedDate,
-        time: dto.time,
         status: In([AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED]),
       },
+      select: ['id', 'time'],
+    });
+    const conflict = existingSameDay.find((app) => {
+      const slotMins = this.parseTimeToMinutes(app.time);
+      if (slotMins === null) return app.time === dto.time;
+      return Math.abs(slotMins - selectedMinutes) < 30;
     });
     if (conflict) {
       throw new ConflictException(
-        `Môi giới đã có lịch hẹn vào ${dto.time} ngày ${normalizedDate}. Vui lòng chọn khung giờ khác!`,
+        `Môi giới đã có lịch hẹn lúc ${conflict.time} ngày ${normalizedDate}. Vui lòng chọn giờ cách ít nhất 30 phút!`,
       );
     }
 
