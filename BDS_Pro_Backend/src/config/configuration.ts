@@ -50,4 +50,8 @@ export default () => ({
     webhookUrl: process.env.MAIL_WEBHOOK_URL ?? '',
     webhookSecret: process.env.MAIL_WEBHOOK_SECRET ?? '',
   },
+
+  sepay: {
+    secretKey: process.env.SEPAY_SECRET_KEY ?? '',
+  },
 });

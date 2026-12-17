@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Deal } from './entities/deal.entity';
@@ -24,6 +25,7 @@ export class TransactionsService {
     private readonly transRepo: Repository<Transaction>,
     @InjectRepository(Property)
     private readonly propRepo: Repository<Property>,
+    private readonly config: ConfigService,
   ) {}
 
   /**
@@ -239,23 +241,50 @@ export class TransactionsService {
   async handleSepayIpn(payload: any, secretKey?: string) {
     console.log('[SEPAY IPN] Nhận gói tin:', JSON.stringify(payload, null, 2));
 
-    const EXPECTED_SECRET = 'spsk_test_HCsLfPRTi7wywvRVuXhibfbesn7SvPNx';
-    if (secretKey && secretKey !== EXPECTED_SECRET) {
-      console.warn('[SEPAY IPN] Cảnh báo Secret Key không khớp:', secretKey);
+    const expectedSecret = this.config.get<string>('sepay.secretKey')?.trim();
+    if (expectedSecret) {
+      if (!secretKey || secretKey !== expectedSecret) {
+        console.warn('[SEPAY IPN] Từ chối gói tin do Secret/API Key không hợp lệ');
+        throw new UnauthorizedException('SePay secret key không hợp lệ');
+      }
     }
 
     // 1. Phản hồi thành công ngay lập tức nếu SePay gửi gói test ping
     if (
-      payload.notification_type === 'TEST' ||
-      payload.is_test ||
-      payload.test ||
-      (!payload.order && !payload.content && !payload.id)
+      payload?.notification_type === 'TEST' ||
+      payload?.is_test ||
+      payload?.test ||
+      (!payload?.order && !payload?.content && !payload?.id)
     ) {
       console.log('[SEPAY IPN] Đã xác nhận gói tin TEST từ SePay');
       return {
         success: true,
-        message: 'Kết nối SePay IPN thành công (Môi trường test)',
+        message: 'Kết nối SePay IPN thành công',
       };
+    }
+
+    // Bỏ qua nếu là giao dịch chuyển tiền ra (chỉ xử lý tiền vào)
+    if (payload.transferType && String(payload.transferType).toLowerCase() === 'out') {
+      return {
+        success: true,
+        ignored: true,
+        message: 'Bỏ qua giao dịch chuyển tiền ra',
+      };
+    }
+
+    // Chống trùng lặp giao dịch khi SePay gửi lại cùng một webhook id (Idempotency)
+    if (payload.id) {
+      const existingBySepayId = await this.transRepo.findOne({
+        where: { receiptId: `REC_SEPAY_${payload.id}` },
+      });
+      if (existingBySepayId) {
+        return {
+          success: true,
+          duplicate: true,
+          receiptId: existingBySepayId.receiptId,
+          message: 'Giao dịch SePay đã được ghi nhận trước đó',
+        };
+      }
     }
 
     // 2. Trích xuất thông tin giao dịch & mã tham chiếu
@@ -272,78 +301,139 @@ export class TransactionsService {
 
     console.log(`[SEPAY IPN] Phân tích nội dung: "${refContent}", Số tiền: ${amount}`);
 
-    // Nội dung chuyển khoản có dạng: "BDSCOC 53" hoặc "BDSCOC 123456"
-    const match = refContent.match(/BDSCOC\s*([A-Za-z0-9_-]+)/i);
+    // Nội dung chuyển khoản có dạng: "BDSCOC 3B92AC" hoặc ngân hàng ghép liền "BDSCOC3B92AC-FT..."
+    const match =
+      refContent.match(/BDSCOC\s*([0-9a-fA-F]{6})/i) ||
+      refContent.match(/BDSCOC\s*([A-Za-z0-9]+)/i);
     const code = match ? match[1].trim() : '';
 
     let property: Property | null = null;
-    let transaction: Transaction | null = null;
+    let pendingTransaction: Transaction | null = null;
 
     if (code) {
       // Tìm BĐS có ID khớp hoặc kết thúc bằng mã code
       property = await this.propRepo
         .createQueryBuilder('prop')
-        .where('prop.id LIKE :kw', { kw: `%${code}` })
+        .where('LOWER(prop.id) LIKE LOWER(:kw)', { kw: `%${code}` })
         .getOne();
 
-      // Hoặc tìm giao dịch đang chờ xử lý
-      transaction = await this.transRepo
+      // Chỉ cập nhật nếu có giao dịch đang ở trạng thái PENDING
+      pendingTransaction = await this.transRepo
         .createQueryBuilder('trans')
-        .where('trans.receiptId LIKE :kw OR trans.propertyId LIKE :kw', { kw: `%${code}%` })
+        .where('(LOWER(trans.receiptId) LIKE LOWER(:kw) OR LOWER(trans.propertyId) LIKE LOWER(:kw))', {
+          kw: `%${code}%`,
+        })
+        .andWhere('trans.status = :pending', { pending: PaymentStatus.PENDING })
         .orderBy('trans.createdAt', 'DESC')
         .getOne();
     }
 
-    // Nếu tìm thấy giao dịch có sẵn, đánh dấu hoàn thành
-    if (transaction) {
-      transaction.status = PaymentStatus.COMPLETED;
-      transaction.note = `${transaction.note || ''} | Tự động xác thực qua SePay IPN (+${amount.toLocaleString('vi-VN')}đ)`;
-      await this.transRepo.save(transaction);
+    if (pendingTransaction) {
+      pendingTransaction.status = PaymentStatus.COMPLETED;
+      if (amount > 0) pendingTransaction.amount = amount;
+      pendingTransaction.note = `${pendingTransaction.note || ''} | Tự động xác thực qua SePay IPN (+${amount.toLocaleString('vi-VN')}đ)`;
+      await this.transRepo.save(pendingTransaction);
 
       await this.dealRepo.update(
-        { propertyId: transaction.propertyId, buyerId: transaction.buyerId },
+        { propertyId: pendingTransaction.propertyId, buyerId: pendingTransaction.buyerId },
         { dealStatus: DealStatus.DEPOSIT_PAID },
       );
-      console.log(`[SEPAY IPN] Đã cập nhật thành công giao dịch: ${transaction.receiptId}`);
+      console.log(`[SEPAY IPN] Đã cập nhật giao dịch chờ: ${pendingTransaction.receiptId}`);
     } else if (property) {
-      // Nếu khách quét QR chuyển khoản trực tiếp, tự động sinh Transaction & Deal
-      const receiptCode = `REC_SEPAY_${Date.now()}`;
+      // Khách quét VietQR chuyển khoản trực tiếp -> tạo mới Transaction & Deal
+      const receiptCode = payload.id ? `REC_SEPAY_${payload.id}` : `REC_SEPAY_${Date.now()}`;
+      const fallbackUserId = property.ownerId || '00000000-0000-0000-0000-000000000000';
+      const paidAmount = amount > 0 ? amount : 50000000;
+
       const newTrans = this.transRepo.create({
         propertyId: property.id,
-        buyerId: property.ownerId || '00000000-0000-0000-0000-000000000000',
-        agentId: property.ownerId || '00000000-0000-0000-0000-000000000000',
-        amount: amount || 50000000,
+        buyerId: fallbackUserId,
+        agentId: fallbackUserId,
+        amount: paidAmount,
         method: PaymentMethod.BANK,
         status: PaymentStatus.COMPLETED,
         receiptId: receiptCode,
-        note: `Thanh toán cọc tự động qua SePay VPBank. Nội dung: ${refContent}`,
+        note: `Thanh toán cọc tự động qua SePay (${payload.gateway || 'VPBank'}). Nội dung: ${refContent}`,
       });
       await this.transRepo.save(newTrans);
-      console.log(`[SEPAY IPN] Đã tự động tạo giao dịch cọc mới cho BĐS: ${property.title}`);
+
+      const deal = this.dealRepo.create({
+        propertyId: property.id,
+        buyerId: fallbackUserId,
+        agentId: fallbackUserId,
+        transactionType: property.transactionType,
+        dealStatus: DealStatus.DEPOSIT_PAID,
+        price: property.price,
+        depositAmount: paidAmount,
+      });
+      await this.dealRepo.save(deal);
+
+      console.log(`[SEPAY IPN] Đã tạo giao dịch cọc mới (${receiptCode}) cho BĐS: ${property.title}`);
     }
 
     return {
       success: true,
       message: 'SePay IPN processed successfully',
-      matched: !!(transaction || property),
+      matched: !!(pendingTransaction || property),
     };
   }
 
   /**
    * Kiểm tra trạng thái đặt cọc tự động theo propertyId (Dùng cho Polling Frontend)
+   * Tự động hủy các giao dịch PENDING quá 5 phút và báo hết hạn nếu phiên thanh toán quá 5 phút.
    */
-  async checkPaymentStatus(propertyId: string) {
-    const transaction = await this.transRepo
+  async checkPaymentStatus(propertyId: string, since?: string) {
+    const TIMEOUT_MS = 5 * 60 * 1000;
+    const expireCutoff = new Date(Date.now() - TIMEOUT_MS);
+
+    // Tự động hủy các giao dịch đang PENDING quá 5 phút của BĐS này
+    await this.transRepo
+      .createQueryBuilder()
+      .update(Transaction)
+      .set({
+        status: PaymentStatus.FAILED,
+        note: 'Tự động hủy do quá thời gian thanh toán 5 phút',
+      })
+      .where('LOWER(property_id) LIKE LOWER(:propId)', { propId: `%${propertyId.slice(-6)}%` })
+      .andWhere('status = :pending', { pending: PaymentStatus.PENDING })
+      .andWhere('created_at < :expireCutoff', { expireCutoff })
+      .execute();
+
+    let parsedSinceMs: number | null = null;
+    if (since) {
+      const ms = /^\d+$/.test(since) ? Number(since) : Date.parse(since);
+      if (!Number.isNaN(ms)) {
+        parsedSinceMs = ms;
+        if (Date.now() - ms > TIMEOUT_MS) {
+          return {
+            isPaid: false,
+            expired: true,
+            message: 'Giao dịch đã tự động hủy do quá 5 phút chưa nhận được chuyển khoản',
+          };
+        }
+      }
+    }
+
+    const qb = this.transRepo
       .createQueryBuilder('trans')
       .leftJoinAndSelect('trans.property', 'property')
-      .where('trans.propertyId LIKE :propId', { propId: `%${propertyId.slice(-6)}%` })
+      .where('LOWER(trans.propertyId) LIKE LOWER(:propId)', { propId: `%${propertyId.slice(-6)}%` })
       .andWhere('trans.status = :status', { status: PaymentStatus.COMPLETED })
-      .orderBy('trans.createdAt', 'DESC')
-      .getOne();
+      .orderBy('trans.createdAt', 'DESC');
+
+    if (parsedSinceMs !== null) {
+      // Trừ 10 giây đệm để tránh lệch nhẹ đồng hồ giữa client và server
+      qb.andWhere('trans.createdAt >= :sinceDate', {
+        sinceDate: new Date(parsedSinceMs - 10_000),
+      });
+    }
+
+    const transaction = await qb.getOne();
 
     if (transaction) {
       return {
         isPaid: true,
+        expired: false,
         transaction,
         receiptId: transaction.receiptId,
         amount: transaction.amount,
@@ -353,6 +443,7 @@ export class TransactionsService {
 
     return {
       isPaid: false,
+      expired: false,
     };
   }
 
@@ -368,6 +459,7 @@ export class TransactionsService {
       transferAmount: amount,
       transferType: 'in',
     };
-    return this.handleSepayIpn(payload, 'spsk_test_HCsLfPRTi7wywvRVuXhibfbesn7SvPNx');
+    const configuredSecret = this.config.get<string>('sepay.secretKey')?.trim();
+    return this.handleSepayIpn(payload, configuredSecret);
   }
 }

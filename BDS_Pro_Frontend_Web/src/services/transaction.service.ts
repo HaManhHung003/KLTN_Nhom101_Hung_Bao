@@ -141,8 +141,10 @@ export const transactionService = {
   },
 
   /** Kiểm tra trạng thái thanh toán tự động qua SePay Webhook (Polling) */
-  async checkPaymentStatus(propertyId: string) {
-    const res: any = await api.get(`/transactions/status/${propertyId}`);
+  async checkPaymentStatus(propertyId: string, since?: number) {
+    const res: any = await api.get(`/transactions/status/${propertyId}`, {
+      params: since ? { since } : undefined,
+    });
     return res?.data ?? res;
   },
 
