@@ -1,9 +1,10 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Appointment } from './entities/appointment.entity';
 import { CreateAppointmentDto, QueryAppointmentDto, UpdateAppointmentStatusDto } from './dto/appointment.dto';
 import { paginate } from '@/common/dto/pagination.dto';
+import { AppointmentStatus } from '@/common/enums';
 
 @Injectable()
 export class AppointmentsService {
@@ -41,9 +42,46 @@ export class AppointmentsService {
     };
   }
 
+  async getBookedSlots(agentId: string, date: string) {
+    if (!agentId || !date) {
+      return { agentId, date: date || '', bookedSlots: [] };
+    }
+    const normalizedDate = date.split('T')[0];
+    const rows = await this.repo.find({
+      where: {
+        agentId,
+        date: normalizedDate,
+        status: In([AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED]),
+      },
+      select: ['id', 'time', 'status'],
+    });
+    const bookedSlots = Array.from(new Set(rows.map((r) => r.time).filter(Boolean)));
+    return {
+      agentId,
+      date: normalizedDate,
+      bookedSlots,
+    };
+  }
+
   async create(buyerId: string, dto: CreateAppointmentDto) {
+    const normalizedDate = String(dto.date).split('T')[0];
+    const conflict = await this.repo.findOne({
+      where: {
+        agentId: dto.agentId,
+        date: normalizedDate,
+        time: dto.time,
+        status: In([AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED]),
+      },
+    });
+    if (conflict) {
+      throw new ConflictException(
+        `Môi giới đã có lịch hẹn vào ${dto.time} ngày ${normalizedDate}. Vui lòng chọn khung giờ khác!`,
+      );
+    }
+
     const appointment = this.repo.create({
       ...dto,
+      date: normalizedDate,
       buyerId,
     });
     const saved = await this.repo.save(appointment);

@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AppointmentsService } from './appointments.service';
 import { CreateAppointmentDto, QueryAppointmentDto, UpdateAppointmentStatusDto } from './dto/appointment.dto';
-import { CurrentUser } from '@/common/decorators';
+import { CurrentUser, Public } from '@/common/decorators';
 
 @ApiTags('Appointments')
 @ApiBearerAuth()
@@ -20,6 +20,16 @@ export class AppointmentsController {
   @ApiOperation({ summary: 'Danh sách lịch hẹn của tôi' })
   findMine(@CurrentUser('id') userId: string, @Query() dto: QueryAppointmentDto) {
     return this.service.findMyAppointments(userId, dto);
+  }
+
+  @Public()
+  @Get('agent/:agentId/booked-slots')
+  @ApiOperation({ summary: 'Lấy các khung giờ môi giới đã có lịch hẹn trong ngày' })
+  getAgentBookedSlots(
+    @Param('agentId') agentId: string,
+    @Query('date') date: string,
+  ) {
+    return this.service.getBookedSlots(agentId, date);
   }
 
   @Get('user/:userId')

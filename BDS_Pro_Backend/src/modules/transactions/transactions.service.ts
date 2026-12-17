@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, UnauthorizedException, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -14,7 +14,7 @@ import {
   UpdateDealStatusDto,
 } from './dto/transaction.dto';
 import { paginate } from '@/common/dto/pagination.dto';
-import { DealStatus, PaymentMethod, PaymentStatus } from '@/common/enums';
+import { DealStatus, ListingStatus, PaymentMethod, PaymentStatus } from '@/common/enums';
 
 @Injectable()
 export class TransactionsService {
@@ -28,6 +28,19 @@ export class TransactionsService {
     private readonly config: ConfigService,
   ) {}
 
+  /** Kiểm tra BĐS đã có giao dịch đặt cọc thanh toán thành công (COMPLETED) hay chưa. */
+  private async findCompletedDeposit(propertyId: string): Promise<Transaction | null> {
+    return this.transRepo
+      .createQueryBuilder('trans')
+      .where('(trans.propertyId = :exactId OR LOWER(trans.propertyId) LIKE LOWER(:suffix))', {
+        exactId: propertyId,
+        suffix: `%${propertyId.slice(-6)}`,
+      })
+      .andWhere('trans.status = :status', { status: PaymentStatus.COMPLETED })
+      .orderBy('trans.createdAt', 'DESC')
+      .getOne();
+  }
+
   /**
    * Tạo giao dịch đặt cọc giữ chỗ qua sàn BDS Pro (Escrow Payment)
    * Tự động sinh biên lai, ghi nhận Transaction và tạo Thương vụ Deal
@@ -39,6 +52,13 @@ export class TransactionsService {
     });
     if (!property) {
       throw new NotFoundException('Không tìm thấy bất động sản để đặt cọc');
+    }
+
+    const existingCompleted = await this.findCompletedDeposit(property.id);
+    if (property.status === ListingStatus.SOLD || existingCompleted) {
+      throw new ConflictException(
+        'Bất động sản này đã có khách hàng đặt cọc thanh toán thành công. Không thể đặt cọc thêm!',
+      );
     }
 
     const agentId = dto.agentId || property.ownerId || buyerId;
@@ -221,11 +241,14 @@ export class TransactionsService {
       );
     } else if (dto.action === 'refund') {
       transaction.status = PaymentStatus.REFUNDED;
-      // Cập nhật deal thành đã hủy/hoàn cọc
+      // Cập nhật deal thành đã hủy/hoàn cọc và mở lại tin nếu đang khóa
       await this.dealRepo.update(
         { propertyId: transaction.propertyId, buyerId: transaction.buyerId },
         { dealStatus: DealStatus.CANCELLED },
       );
+      if (transaction.property?.status === ListingStatus.SOLD) {
+        await this.propRepo.update({ id: transaction.propertyId }, { status: ListingStatus.ACTIVE });
+      }
     }
 
     if (dto.reason) {
@@ -328,6 +351,19 @@ export class TransactionsService {
         .getOne();
     }
 
+    if (property) {
+      const alreadyCompleted = await this.findCompletedDeposit(property.id);
+      if (property.status === ListingStatus.SOLD || alreadyCompleted) {
+        console.warn(`[SEPAY IPN] Bỏ qua vì BĐS ${property.id} đã có khách đặt cọc thành công trước đó.`);
+        return {
+          success: true,
+          alreadyDeposited: true,
+          matched: false,
+          message: 'Bất động sản này đã được khách hàng khác đặt cọc thành công',
+        };
+      }
+    }
+
     if (pendingTransaction) {
       pendingTransaction.status = PaymentStatus.COMPLETED;
       if (amount > 0) pendingTransaction.amount = amount;
@@ -399,6 +435,16 @@ export class TransactionsService {
       .andWhere('created_at < :expireCutoff', { expireCutoff })
       .execute();
 
+    const existingDeposit = await this.findCompletedDeposit(propertyId);
+    const propertyRecord = await this.propRepo
+      .createQueryBuilder('prop')
+      .where('(prop.id = :exactId OR LOWER(prop.id) LIKE LOWER(:suffix))', {
+        exactId: propertyId,
+        suffix: `%${propertyId.slice(-6)}`,
+      })
+      .getOne();
+    const alreadyDeposited = !!existingDeposit || propertyRecord?.status === ListingStatus.SOLD;
+
     let parsedSinceMs: number | null = null;
     if (since) {
       const ms = /^\d+$/.test(since) ? Number(since) : Date.parse(since);
@@ -408,6 +454,7 @@ export class TransactionsService {
           return {
             isPaid: false,
             expired: true,
+            alreadyDeposited,
             message: 'Giao dịch đã tự động hủy do quá 5 phút chưa nhận được chuyển khoản',
           };
         }
@@ -434,6 +481,7 @@ export class TransactionsService {
       return {
         isPaid: true,
         expired: false,
+        alreadyDeposited: true,
         transaction,
         receiptId: transaction.receiptId,
         amount: transaction.amount,
@@ -444,6 +492,7 @@ export class TransactionsService {
     return {
       isPaid: false,
       expired: false,
+      alreadyDeposited,
     };
   }
 
@@ -451,6 +500,12 @@ export class TransactionsService {
    * Giả lập SePay IPN thanh toán thành công (Dùng cho Demo trực tiếp)
    */
   async simulateSepayPayment(propertyId: string, amount: number = 50000000) {
+    const existingCompleted = await this.findCompletedDeposit(propertyId);
+    if (existingCompleted) {
+      throw new ConflictException(
+        'Bất động sản này đã có khách hàng đặt cọc thành công. Không thể đặt cọc thêm!',
+      );
+    }
     const payload = {
       id: Math.floor(Math.random() * 900000 + 100000),
       gateway: 'VPBank',

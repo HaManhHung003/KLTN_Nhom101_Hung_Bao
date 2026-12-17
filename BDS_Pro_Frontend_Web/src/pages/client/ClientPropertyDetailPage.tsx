@@ -20,6 +20,7 @@ import {
   History,
   Hospital,
   Info,
+  Lock,
   Maximize2,
   MessageCircle,
   Phone,
@@ -36,6 +37,7 @@ import {
 } from 'lucide-react';
 import { authStorage, authService } from '@/services/auth.service';
 import { propertyService, type NearbyPoi } from '@/services/property.service';
+import { transactionService } from '@/services/transaction.service';
 import { chatService } from '@/services/chat.service';
 import { floatingChat } from '@/services/floatingChat';
 import { recentViews, type RecentViewItem } from '@/services/propertyStorage';
@@ -127,6 +129,7 @@ export function ClientPropertyDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [showBooking, setShowBooking] = useState(false);
   const [showDeposit, setShowDeposit] = useState(false);
+  const [isDeposited, setIsDeposited] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showLightbox, setShowLightbox] = useState(false);
   const [activeImage, setActiveImage] = useState(0);
@@ -158,9 +161,15 @@ export function ClientPropertyDetailPage() {
     setLoading(true);
     setError(null);
     setSimilar([]);
-    Promise.all([propertyService.getDetail(id), propertyService.getPois(id)])
-      .then(([detail, poiList]) => {
+    setIsDeposited(false);
+    Promise.all([
+      propertyService.getDetail(id),
+      propertyService.getPois(id),
+      transactionService.checkPaymentStatus(id).catch(() => ({ alreadyDeposited: false })),
+    ])
+      .then(([detail, poiList, depositStatus]) => {
         setProperty(detail);
+        setIsDeposited(Boolean(depositStatus?.alreadyDeposited || detail.status === 'sold'));
         setPois(poiList.length > 0 ? poiList : FALLBACK_POI);
         recentViews.record(detail);
         return propertyService
@@ -515,12 +524,17 @@ export function ClientPropertyDetailPage() {
             property={property}
             ownerAvatar={ownerAvatar}
             isLoggedIn={isLoggedIn}
+            isDeposited={isDeposited}
             currentUser={currentUser}
             onBook={() => {
               if (!isLoggedIn) return redirectToLogin();
               setShowBooking(true);
             }}
             onDeposit={() => {
+              if (isDeposited) {
+                setToast('Bất động sản này đã có khách hàng đặt cọc thành công.');
+                return;
+              }
               if (!isLoggedIn) return redirectToLogin();
               setShowDeposit(true);
             }}
@@ -834,7 +848,10 @@ export function ClientPropertyDetailPage() {
         <DepositModal
           property={property}
           onClose={() => setShowDeposit(false)}
-          onSuccess={(res) => setToast(`Ký quỹ đặt cọc thành công! Mã: #${res.receiptId}`)}
+          onSuccess={(res) => {
+            setIsDeposited(true);
+            setToast(`Ký quỹ đặt cọc thành công! Mã: #${res.receiptId}`);
+          }}
         />
       )}
       {showReport && (
@@ -988,6 +1005,7 @@ interface SidebarCardProps {
   property: Property;
   ownerAvatar: string;
   isLoggedIn: boolean;
+  isDeposited?: boolean;
   currentUser: { name?: string; email?: string } | null;
   onBook: () => void;
   onDeposit: () => void;
@@ -997,6 +1015,7 @@ interface SidebarCardProps {
 function SidebarContactCard({
   property,
   ownerAvatar,
+  isDeposited = false,
   currentUser,
   onBook,
   onDeposit,
@@ -1047,11 +1066,30 @@ function SidebarContactCard({
           <button
             type="button"
             onClick={onDeposit}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-emerald-600 py-3 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
+            disabled={isDeposited}
+            className={`flex w-full items-center justify-center gap-2 rounded-xl border-2 py-3 text-sm font-semibold transition ${
+              isDeposited
+                ? 'border-amber-200 bg-amber-50 text-amber-800 cursor-not-allowed'
+                : 'border-emerald-600 text-emerald-700 hover:bg-emerald-50 cursor-pointer'
+            }`}
           >
-            <Award className="h-4 w-4" />
-            Đặt cọc giữ chỗ
+            {isDeposited ? (
+              <>
+                <Lock className="h-4 w-4" />
+                Đã có khách đặt cọc
+              </>
+            ) : (
+              <>
+                <Award className="h-4 w-4" />
+                Đặt cọc giữ chỗ
+              </>
+            )}
           </button>
+          {isDeposited && (
+            <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-center text-[11px] font-medium text-amber-800 border border-amber-200/80">
+              Bất động sản này đã được ký quỹ đặt cọc thành công, tạm ngưng nhận cọc mới.
+            </p>
+          )}
           <button
             type="button"
             onClick={onChat}

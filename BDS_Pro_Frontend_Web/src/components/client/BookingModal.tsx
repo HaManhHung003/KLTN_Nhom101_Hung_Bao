@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Calendar, Check, Loader2, MessageSquare, User, Video, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Calendar, Check, Loader2, Lock, MessageSquare, User, Video, X } from 'lucide-react'
 import type { Property } from '@/types'
 import { bookingTimeSlots } from '@/data/mockData'
 import { appointmentService } from '@/services/appointment.service'
@@ -19,9 +19,36 @@ export function BookingModal({ property, onClose }: BookingModalProps) {
   const [note, setNote] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [bookedSlots, setBookedSlots] = useState<string[]>([])
+  const [loadingSlots, setLoadingSlots] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const minDate = new Date().toISOString().split('T')[0]
+
+  useEffect(() => {
+    if (!date || !property.ownerId) {
+      setBookedSlots([])
+      return
+    }
+    let mounted = true
+    setLoadingSlots(true)
+    appointmentService
+      .getAgentBookedSlots(property.ownerId, date)
+      .then((slots) => {
+        if (!mounted) return
+        setBookedSlots(slots)
+        setTime((prev) => (slots.includes(prev) ? '' : prev))
+      })
+      .catch(() => {
+        if (mounted) setBookedSlots([])
+      })
+      .finally(() => {
+        if (mounted) setLoadingSlots(false)
+      })
+    return () => {
+      mounted = false
+    }
+  }, [date, property.ownerId])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -99,23 +126,47 @@ export function BookingModal({ property, onClose }: BookingModalProps) {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-slate-700">Khung giờ</label>
-              <div className="mt-2 grid grid-cols-4 gap-2">
-                {bookingTimeSlots.map((slot) => (
-                  <button
-                    key={slot}
-                    type="button"
-                    onClick={() => setTime(slot)}
-                    className={`rounded-lg border px-2 py-2 text-sm font-medium transition ${
-                      time === slot
-                        ? 'border-sky-600 bg-sky-50 text-sky-700'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300'
-                    }`}
-                  >
-                    {slot}
-                  </button>
-                ))}
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-sm font-medium text-slate-700">Khung giờ</label>
+                {loadingSlots ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                    <Loader2 className="h-3 w-3 animate-spin" /> Đang kiểm tra lịch môi giới...
+                  </span>
+                ) : bookedSlots.length > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700">
+                    <Lock className="h-3 w-3" /> {bookedSlots.length} khung giờ đã có lịch hẹn
+                  </span>
+                ) : null}
               </div>
+              <div className="mt-2 grid grid-cols-4 gap-2">
+                {bookingTimeSlots.map((slot) => {
+                  const isBooked = bookedSlots.includes(slot)
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      disabled={isBooked}
+                      onClick={() => !isBooked && setTime(slot)}
+                      title={isBooked ? 'Môi giới đã có lịch hẹn vào khung giờ này' : `Chọn khung giờ ${slot}`}
+                      className={`flex flex-col items-center justify-center rounded-lg border px-2 py-2 text-sm font-medium transition ${
+                        isBooked
+                          ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                          : time === slot
+                          ? 'border-sky-600 bg-sky-50 text-sky-700 cursor-pointer'
+                          : 'border-slate-200 text-slate-600 hover:border-slate-300 cursor-pointer'
+                      }`}
+                    >
+                      <span className={isBooked ? 'line-through' : ''}>{slot}</span>
+                      {isBooked && <span className="text-[10px] font-semibold text-amber-600">Đã kín</span>}
+                    </button>
+                  )
+                })}
+              </div>
+              {date && bookedSlots.length >= bookingTimeSlots.length && (
+                <p className="mt-2 text-xs font-medium text-amber-700">
+                  Môi giới đã kín tất cả khung giờ trong ngày này, vui lòng chọn ngày khác.
+                </p>
+              )}
             </div>
 
             <div>
