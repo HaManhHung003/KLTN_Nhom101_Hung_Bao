@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
+  Clock,
   Copy,
   CreditCard,
   ExternalLink,
@@ -8,6 +10,7 @@ import {
   Lock,
   Printer,
   QrCode,
+  RotateCcw,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -44,8 +47,13 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
 
   // Payment method: 'bank' (VietQR), 'vnpay', 'momo'
   const [paymentMethod, setPaymentMethod] = useState<'bank' | 'vnpay' | 'momo'>('bank');
+  const PAYMENT_TIMEOUT_SECONDS = 5 * 60; // 5 phút tự động hủy nếu chưa chuyển khoản
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
+  const [isPaymentVerified, setIsPaymentVerified] = useState<boolean>(false);
+  const [secondsLeft, setSecondsLeft] = useState<number>(PAYMENT_TIMEOUT_SECONDS);
+  const [isExpired, setIsExpired] = useState<boolean>(false);
+  const [sessionNonce, setSessionNonce] = useState<number>(0);
   const [depositResult, setDepositResult] = useState<DepositResponse | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
@@ -74,16 +82,58 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
     MOMO_WALLET.transferContent,
   )}`;
 
-  // Tự động lắng nghe trạng thái thanh toán từ SePay Webhook / Bank IPN (Polling 2.5s)
+  const formatCountdown = (totalSeconds: number) => {
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  // Đếm ngược 5 phút & tự động lắng nghe trạng thái thanh toán từ SePay Webhook (Polling 2.5s)
   useEffect(() => {
     if (step !== 2) return;
 
     let isMounted = true;
-    const interval = setInterval(async () => {
+    setIsPaymentVerified(false);
+    setIsExpired(false);
+    setSecondsLeft(PAYMENT_TIMEOUT_SECONDS);
+
+    const step2OpenedAt = Date.now();
+    const expiresAt = step2OpenedAt + PAYMENT_TIMEOUT_SECONDS * 1000;
+
+    let pollInterval: ReturnType<typeof setInterval> | null = null;
+
+    const countdownInterval = setInterval(() => {
+      if (!isMounted) return;
+      const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining <= 0) {
+        clearInterval(countdownInterval);
+        if (pollInterval) clearInterval(pollInterval);
+        setIsExpired(true);
+      }
+    }, 1000);
+
+    pollInterval = setInterval(async () => {
+      if (Date.now() >= expiresAt) {
+        if (pollInterval) clearInterval(pollInterval);
+        return;
+      }
       try {
-        const res = await transactionService.checkPaymentStatus(property.id);
+        const res = await transactionService.checkPaymentStatus(property.id, step2OpenedAt);
+        if (res?.expired && isMounted) {
+          clearInterval(countdownInterval);
+          if (pollInterval) clearInterval(pollInterval);
+          setSecondsLeft(0);
+          setIsExpired(true);
+          return;
+        }
         if (res?.isPaid && isMounted) {
-          clearInterval(interval);
+          clearInterval(countdownInterval);
+          if (pollInterval) clearInterval(pollInterval);
+          setIsPaymentVerified(true);
+          if (res.amount && Number(res.amount) > 0) {
+            setDepositAmount(Number(res.amount));
+          }
           const autoResult: DepositResponse = {
             success: true,
             message: 'Tự động xác thực thanh toán thành công qua SePay Gateway!',
@@ -109,9 +159,10 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
 
     return () => {
       isMounted = false;
-      clearInterval(interval);
+      clearInterval(countdownInterval);
+      if (pollInterval) clearInterval(pollInterval);
     };
-  }, [step, property.id, property, onSuccess]);
+  }, [step, property.id, property, onSuccess, sessionNonce]);
 
   const handleSimulatePayment = async () => {
     try {
@@ -462,14 +513,23 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                 <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                     {/* QR Code Column */}
-                    <div className="flex flex-col items-center justify-center rounded-xl bg-white p-3 shadow-xs border border-slate-100">
+                    <div className="relative flex flex-col items-center justify-center rounded-xl bg-white p-3 shadow-xs border border-slate-100 overflow-hidden">
                       <img
                         src={vietQrUrl}
                         alt="Mã VietQR đặt cọc BDS Pro"
-                        className="h-40 w-40 object-contain rounded-lg"
+                        className={`h-40 w-40 object-contain rounded-lg transition ${
+                          isExpired ? 'blur-sm opacity-30 grayscale' : ''
+                        }`}
                       />
+                      {isExpired && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/70 px-3 text-center">
+                          <AlertTriangle className="h-7 w-7 text-rose-600 mb-1" />
+                          <p className="text-xs font-extrabold text-rose-700">Mã QR đã hết hạn</p>
+                          <p className="text-[10px] text-slate-600 mt-0.5">Giao dịch đã tự hủy sau 5 phút</p>
+                        </div>
+                      )}
                       <p className="mt-1.5 text-center text-[11px] font-medium text-slate-500">
-                        Quét mã bằng App Ngân hàng bất kỳ
+                        {isExpired ? 'Vui lòng tạo lại giao dịch mới' : 'Quét mã bằng App Ngân hàng bất kỳ'}
                       </p>
                     </div>
 
@@ -648,41 +708,64 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                 </div>
               )}
 
-              {/* Realtime Auto-Detection Notice (SePay Webhook) */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200/90 px-3.5 py-2.5 text-xs text-emerald-900">
+              {/* Realtime Auto-Detection Notice (SePay Webhook) + 5-min Countdown */}
+              <div
+                className={`flex flex-col sm:flex-row items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs ${
+                  isExpired
+                    ? 'bg-rose-50 border-rose-200 text-rose-900'
+                    : 'bg-emerald-50/90 border-emerald-200/90 text-emerald-900'
+                }`}
+              >
                 <div className="flex items-center gap-2">
-                  <span className="relative flex h-2.5 w-2.5 shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                  </span>
+                  {isExpired ? (
+                    <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                  ) : (
+                    <span className="relative flex h-2.5 w-2.5 shrink-0">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                    </span>
+                  )}
                   <div>
-                    <p className="font-bold text-emerald-950 flex items-center gap-1.5 text-xs">
-                      <span>SePay Webhook tự động</span>
-                      <span className="rounded bg-emerald-200/70 px-1.5 py-0.5 text-[9px] font-black text-emerald-800">
-                        24/7 LIVE
-                      </span>
+                    <p className="font-bold flex flex-wrap items-center gap-1.5 text-xs">
+                      <span>{isExpired ? 'Giao dịch đã tự động hủy' : 'SePay Webhook tự động'}</span>
+                      {!isExpired && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+                            secondsLeft <= 60
+                              ? 'bg-rose-100 text-rose-700 animate-pulse'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          <Clock className="h-3 w-3" />
+                          <span>Còn {formatCountdown(secondsLeft)}</span>
+                        </span>
+                      )}
                     </p>
-                    <p className="text-[11px] text-emerald-700">
-                      Tự động chuyển sang Biên lai sau 1–3 giây khi nhận giao dịch.
+                    <p className={`text-[11px] ${isExpired ? 'text-rose-700' : 'text-emerald-700'}`}>
+                      {isExpired
+                        ? 'Quá 5 phút chưa nhận được chuyển khoản. Vui lòng tạo lại giao dịch mới.'
+                        : 'Tự động xác nhận trong 1–3 giây khi nhận tiền (tự hủy sau 5 phút nếu chưa chuyển).'}
                     </p>
                   </div>
                 </div>
 
                 {/* Simulate Button for Demo */}
-                <button
-                  type="button"
-                  onClick={handleSimulatePayment}
-                  disabled={isSimulating}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-1.5 font-bold text-emerald-700 border border-emerald-300 shadow-xs hover:bg-emerald-100 hover:text-emerald-900 transition cursor-pointer text-[11px] whitespace-nowrap disabled:opacity-50"
-                  title="Nhấn để giả lập biến động số dư SePay tự động phát hiện cọc"
-                >
-                  {isSimulating ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                  )}
-                  <span>Test nhận tiền tự động (Demo)</span>
-                </button>
+                {!isExpired && (
+                  <button
+                    type="button"
+                    onClick={handleSimulatePayment}
+                    disabled={isSimulating || isExpired}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-1.5 font-bold text-emerald-700 border border-emerald-300 shadow-xs hover:bg-emerald-100 hover:text-emerald-900 transition cursor-pointer text-[11px] whitespace-nowrap disabled:opacity-50"
+                    title="Nhấn để giả lập biến động số dư SePay tự động phát hiện cọc"
+                  >
+                    {isSimulating ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                    )}
+                    <span>Test nhận tiền tự động (Demo)</span>
+                  </button>
+                )}
               </div>
 
               {/* Navigation Buttons */}
@@ -695,36 +778,53 @@ export function DepositModal({ property, onClose, onSuccess }: DepositModalProps
                 >
                   ← Quay lại
                 </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmPayment}
-                  disabled={isSubmitting}
-                  className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs sm:text-sm font-bold text-white shadow-md transition cursor-pointer disabled:opacity-50 ${
-                    paymentMethod === 'momo'
-                      ? 'bg-gradient-to-r from-[#a50064] to-[#d82d8b] shadow-pink-600/20 hover:opacity-95'
-                      : paymentMethod === 'vnpay'
-                      ? 'bg-gradient-to-r from-sky-600 to-blue-700 shadow-sky-600/20 hover:opacity-95'
-                      : 'bg-gradient-to-r from-emerald-600 to-teal-600 shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700'
-                  }`}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin text-white" />
-                      <span>Đang xác nhận giao dịch...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>
-                        {paymentMethod === 'momo'
-                          ? 'Xác nhận đã chuyển tiền qua MoMo'
-                          : paymentMethod === 'vnpay'
-                          ? 'Xác nhận thanh toán qua VNPay'
-                          : 'Xác nhận đã chuyển tiền ký quỹ'}
-                      </span>
-                    </>
-                  )}
-                </button>
+                {isExpired ? (
+                  <button
+                    type="button"
+                    onClick={() => setSessionNonce((n) => n + 1)}
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md shadow-rose-600/20 hover:bg-rose-700 transition cursor-pointer"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Tạo lại phiên chuyển khoản mới (5 phút)</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleConfirmPayment}
+                    disabled={!isPaymentVerified || isSubmitting}
+                    title={
+                      isPaymentVerified
+                        ? 'Đã nhận tiền, xem biên lai'
+                        : 'Nút tự động xác nhận khi SePay báo tiền đã vào tài khoản ký quỹ'
+                    }
+                    className={`flex-1 inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs sm:text-sm font-bold transition ${
+                      !isPaymentVerified
+                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
+                        : paymentMethod === 'momo'
+                        ? 'bg-gradient-to-r from-[#a50064] to-[#d82d8b] text-white shadow-md shadow-pink-600/20 hover:opacity-95 cursor-pointer'
+                        : paymentMethod === 'vnpay'
+                        ? 'bg-gradient-to-r from-sky-600 to-blue-700 text-white shadow-md shadow-sky-600/20 hover:opacity-95 cursor-pointer'
+                        : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer'
+                    } disabled:opacity-80`}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin text-white" />
+                        <span>Đang xác nhận giao dịch...</span>
+                      </>
+                    ) : !isPaymentVerified ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+                        <span>Đang chờ SePay tự động xác nhận ({formatCountdown(secondsLeft)})...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Đã xác nhận chuyển tiền ký quỹ</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           )}

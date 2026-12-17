@@ -98,15 +98,28 @@ export class TransactionsController {
   handleSepayIpn(
     @Body() payload: any,
     @Headers('x-secret-key') secretKey?: string,
+    @Headers('authorization') authorization?: string,
   ) {
-    return this.service.handleSepayIpn(payload, secretKey);
+    let extractedKey = secretKey?.trim();
+    if (!extractedKey && authorization) {
+      const cleaned = authorization.trim();
+      if (/^(apikey|bearer)\s+/i.test(cleaned)) {
+        extractedKey = cleaned.replace(/^(apikey|bearer)\s+/i, '').trim();
+      } else {
+        extractedKey = cleaned;
+      }
+    }
+    return this.service.handleSepayIpn(payload, extractedKey);
   }
 
   @Public()
   @Get('status/:propertyId')
   @ApiOperation({ summary: 'Kiểm tra trạng thái đặt cọc tự động của BĐS thời gian thực (Polling)' })
-  checkStatus(@Param('propertyId') propertyId: string) {
-    return this.service.checkPaymentStatus(propertyId);
+  checkStatus(
+    @Param('propertyId') propertyId: string,
+    @Query('since') since?: string,
+  ) {
+    return this.service.checkPaymentStatus(propertyId, since);
   }
 
   @Public()
