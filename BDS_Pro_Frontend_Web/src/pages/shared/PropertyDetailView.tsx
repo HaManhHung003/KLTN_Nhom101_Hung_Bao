@@ -172,7 +172,7 @@ export function PropertyDetailView({ role, basePath }: PropertyDetailViewProps) 
             <div className="flex flex-wrap gap-2">
               <Badge className={statusColors[property.status]}>{statusLabels[property.status] || property.status}</Badge>
               {property.aiScore && role !== 'admin' && (
-                <Badge className="bg-violet-100 text-violet-700">AI {property.aiScore}%</Badge>
+                <Badge className="bg-violet-100 text-violet-700">Điểm tin {property.aiScore}/100</Badge>
               )}
             </div>
             <p className="mt-3 text-2xl font-bold text-brand-700">

@@ -441,7 +441,7 @@ export function ClientPropertyDetailPage() {
                 <Badge
                   tone="violet"
                   icon={<Sparkles className="h-3 w-3" />}
-                  text={`AI Score ${property.aiScore}/100`}
+                  text={`Điểm chất lượng ${property.aiScore}/100`}
                 />
               )}
             </div>
@@ -718,10 +718,10 @@ export function ClientPropertyDetailPage() {
                 hint="Theo dữ liệu POI lân cận"
               />
               <InsightCard
-                label="Đánh giá AI"
+                label="Điểm chất lượng tin"
                 value={`${property.aiScore ?? '—'}/100`}
                 tone="violet"
-                hint="Mức độ đầy đủ & tin cậy"
+                hint="Tính theo bộ tiêu chí đầy đủ thông tin"
               />
             </div>
           </Section>

@@ -424,9 +424,9 @@ export function BuyerCompare({ embedded = false }: { embedded?: boolean }) {
                 {compareList.length < MAX_COMPARE && <td className="p-4 text-slate-300">—</td>}
               </tr>
 
-              {/* 8. Chỉ số hoàn thiện (AI Score) */}
+              {/* 8. Điểm chất lượng tin (Rule-based Listing Quality Score) */}
               <tr>
-                <td className="p-4 font-semibold text-slate-600 bg-slate-50/40">Chỉ số AI Score</td>
+                <td className="p-4 font-semibold text-slate-600 bg-slate-50/40">Điểm chất lượng tin</td>
                 {compareList.map((p) => {
                   const score = p.aiScore ?? 0;
                   const isBest = bestMetrics.maxAiScore !== null && score === bestMetrics.maxAiScore;

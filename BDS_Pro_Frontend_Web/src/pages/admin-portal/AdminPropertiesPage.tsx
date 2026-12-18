@@ -212,7 +212,7 @@ export function AdminPropertiesPage() {
                 <th className="px-4 py-3.5">Môi giới / Người đăng</th>
                 <th className="px-4 py-3.5">Giá & Loại</th>
                 <th className="px-4 py-3.5">Trạng thái</th>
-                <th className="px-4 py-3.5">Chỉ số AI / Xem</th>
+                <th className="px-4 py-3.5">Điểm chất lượng / Xem</th>
                 <th className="px-5 py-3.5 text-right">Thao tác Admin</th>
               </tr>
             </thead>
@@ -312,7 +312,7 @@ export function AdminPropertiesPage() {
                       )}
                     </td>
 
-                    {/* AI Score & Views */}
+                    {/* Listing Quality Score & Views */}
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-2">
                         <span
@@ -323,8 +323,9 @@ export function AdminPropertiesPage() {
                               ? 'bg-blue-100 text-blue-700'
                               : 'bg-amber-100 text-amber-700'
                           }`}
+                          title="Điểm chất lượng tin đăng tính theo bộ tiêu chí hoàn thiện thông tin (0–100)"
                         >
-                          AI: {p.aiScore ?? 70}
+                          Điểm: {p.aiScore ?? 70}
                         </span>
                         <div className="flex items-center gap-1 text-xs text-slate-500">
                           <Eye className="h-3.5 w-3.5" />

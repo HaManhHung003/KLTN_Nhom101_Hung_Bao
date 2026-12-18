@@ -44,8 +44,8 @@ export class PropertiesService {
       ...rest,
       ownerId,
       status: asDraft ? ListingStatus.DRAFT : ListingStatus.PENDING,
-      // Điểm AI giả lập dựa trên độ đầy đủ thông tin (0-100)
-      aiScore: this.computeAiScore(dto),
+      // Điểm chất lượng tin đăng (Listing Quality Score, 0-100) tính theo bộ luật hoàn thiện dữ liệu
+      aiScore: this.computeQualityScore(dto),
     });
     const saved = await this.repo.save(property);
 
@@ -59,7 +59,16 @@ export class PropertiesService {
     return this.findOne(saved.id);
   }
 
-  private computeAiScore(dto: Partial<CreatePropertyDto>): number {
+  /**
+   * Tính điểm chất lượng tin đăng theo bộ tiêu chí tường minh (Rule-based, thang 0–100):
+   * - Điểm nền: 50
+   * - Hình ảnh thực tế: +4 điểm/ảnh (tối đa +20)
+   * - Mô tả chi tiết (> 120 ký tự): +10
+   * - Danh sách tiện ích: +2 điểm/mục (tối đa +10)
+   * - Đủ thông tin phòng ngủ & phòng tắm: +5
+   * - Có tọa độ bản đồ (latitude, longitude): +5
+   */
+  private computeQualityScore(dto: Partial<CreatePropertyDto>): number {
     let score = 50;
     if (dto.images?.length) score += Math.min(20, dto.images.length * 4);
     if (dto.description && dto.description.length > 120) score += 10;
