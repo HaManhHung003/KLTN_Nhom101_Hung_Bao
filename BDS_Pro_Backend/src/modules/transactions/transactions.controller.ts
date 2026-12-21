@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, Param, Patch, Post, Query } from '@nest
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TransactionsService } from './transactions.service';
 import {
+  CancelDepositRequestDto,
   CreateDealDto,
   CreateDepositPaymentDto,
   CreateTransactionDto,
@@ -61,6 +62,17 @@ export class TransactionsController {
     @Body() dto: UpdateDealStatusDto,
   ) {
     return this.service.updateDealStatus(id, userId, dto, role);
+  }
+
+  @Post('deals/:id/cancel-request')
+  @ApiOperation({ summary: 'Gửi yêu cầu hủy đặt cọc / khiếu nại tranh chấp Escrow (Khách hoặc Môi giới)' })
+  requestCancelDeposit(
+    @Param('id') id: string,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('role') role: string,
+    @Body() dto: CancelDepositRequestDto,
+  ) {
+    return this.service.requestCancelDeposit(id, userId, role, dto);
   }
 
   @Post('payments')
