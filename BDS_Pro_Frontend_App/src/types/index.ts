@@ -31,6 +31,15 @@ export interface Deal {
   createdAt: string;
   property?: Property;
   receiptId?: string;
+  latestTransaction?: {
+    id: string;
+    status: string;
+    receiptId?: string | null;
+    note?: string | null;
+    amount: number;
+    method: string;
+    createdAt: string;
+  } | null;
 }
 
 export interface UserProfile {

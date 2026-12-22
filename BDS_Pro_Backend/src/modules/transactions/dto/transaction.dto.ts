@@ -96,11 +96,43 @@ export class CreateDepositPaymentDto {
   note?: string;
 }
 
-export class EscrowActionDto {
-  @ApiProperty({ enum: ['payout', 'refund'], description: 'Hành động: payout (giải ngân cho môi giới) hoặc refund (hoàn cọc cho khách)' })
+export type EscrowActionType =
+  | 'payout'
+  | 'refund'
+  | 'forfeit_to_agent'
+  | 'agent_breach_refund';
+
+export type DepositCancelRequestType =
+  | 'buyer_cancel'
+  | 'buyer_dispute_agent'
+  | 'agent_cancel'
+  | 'agent_report_buyer';
+
+export class CancelDepositRequestDto {
+  @ApiProperty({
+    enum: ['buyer_cancel', 'buyer_dispute_agent', 'agent_cancel', 'agent_report_buyer'],
+    description:
+      'Loại yêu cầu: buyer_cancel (khách đổi ý hủy cọc), buyer_dispute_agent (khách khiếu nại môi giới hủy bán/sai thông tin), agent_cancel (môi giới thông báo không bán nữa), agent_report_buyer (môi giới báo khách bỏ cọc)',
+  })
   @IsString()
   @IsNotEmpty()
-  action: 'payout' | 'refund';
+  cancelType: DepositCancelRequestType;
+
+  @ApiProperty({ description: 'Lý do hủy cọc / nội dung khiếu nại chi tiết' })
+  @IsString()
+  @IsNotEmpty()
+  reason: string;
+}
+
+export class EscrowActionDto {
+  @ApiProperty({
+    enum: ['payout', 'refund', 'forfeit_to_agent', 'agent_breach_refund'],
+    description:
+      'payout (giải ngân giao dịch thành công), refund (hoàn cọc 100% mở lại tin), forfeit_to_agent (khách bỏ cọc -> bồi thường cọc cho môi giới & mở lại tin), agent_breach_refund (môi giới hủy bán -> hoàn cọc 100% cho khách & khóa tin/cảnh cáo môi giới)',
+  })
+  @IsString()
+  @IsNotEmpty()
+  action: EscrowActionType;
 
   @ApiPropertyOptional({ description: 'Lý do xử lý' })
   @IsString()

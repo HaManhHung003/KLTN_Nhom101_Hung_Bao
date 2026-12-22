@@ -1,6 +1,18 @@
 import { api } from './api';
 import type { DealStatus, PaymentMethod, PaymentStatus, TransactionType } from '@/types';
 
+export type EscrowActionType =
+  | 'payout'
+  | 'refund'
+  | 'forfeit_to_agent'
+  | 'agent_breach_refund';
+
+export type DepositCancelRequestType =
+  | 'buyer_cancel'
+  | 'buyer_dispute_agent'
+  | 'agent_cancel'
+  | 'agent_report_buyer';
+
 export interface DepositPayload {
   propertyId: string;
   agentId?: string;
@@ -134,8 +146,21 @@ export const transactionService = {
     return Array.isArray(res) ? res : res?.data || [];
   },
 
-  /** Admin: Xử lý ký quỹ Escrow (giải ngân cho môi giới hoặc hoàn cọc cho khách) */
-  async handleEscrowAction(id: string, action: 'payout' | 'refund', reason?: string) {
+  /** Gửi yêu cầu hủy cọc / khiếu nại tranh chấp Escrow (Khách hoặc Môi giới) */
+  async requestCancelDeposit(
+    dealId: string,
+    cancelType: DepositCancelRequestType,
+    reason: string,
+  ) {
+    const res: any = await api.post(`/transactions/deals/${dealId}/cancel-request`, {
+      cancelType,
+      reason,
+    });
+    return res?.data ?? res;
+  },
+
+  /** Admin: Xử lý ký quỹ Escrow (giải ngân thành công, khách bỏ cọc, hoàn cọc, hoặc môi giới vi phạm hủy bán) */
+  async handleEscrowAction(id: string, action: EscrowActionType, reason?: string) {
     const res: any = await api.patch(`/transactions/admin/${id}/escrow-action`, { action, reason });
     return res?.data ?? res;
   },
